@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Hospital Indoor Navigation &amp; Doctor Appointment System — Saveetha Hospital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --paper: #FFFFFF;
+      --mist: #F1F7F6;
+      --mist-2: #E7F1EF;
+      --teal: #0B5E59;
+      --teal-light: #12837B;
+      --teal-deep: #083F3C;
+      --coral: #FF6B4A;
+      --coral-deep: #E5532F;
+      --ink: #16231F;
+      --ink-soft: #4A5B56;
+      --line: #D3E5E0;
+      --glass-bg: rgba(255, 255, 255, 0.88);
+      --glass-border: rgba(11, 94, 89, 0.18);
+      --stairs: #8A6D3B;
+      --exit: #C0392B;
+      --patient: #2E6F9E;
+      --doctor: #C98A2E;
+      --icu: #7B1FA2;
+      --ot: #C2185B;
+      --display: 'Fraunces', serif;
+      --body: 'Work Sans', sans-serif;
+      --mono: 'IBM Plex Mono', monospace;
+      --shadow-lg: 0 20px 40px -15px rgba(11, 94, 89, 0.22);
+      --shadow-md: 0 10px 24px -8px rgba(16, 35, 31, 0.12);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--body);
+      color: var(--ink);
+      background: #F4F9F8;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: var(--display);
+      color: var(--teal-deep);
+      line-height: 1.2;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 19px;
+      color: var(--teal-deep);
+    }
+
+    .logo svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .crumbs {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .crumbs a:hover {
+      color: var(--teal);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-doc-app {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--teal-deep);
+      color: #FFF;
+      padding: 9px 18px;
+      border-radius: 100px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(8, 63, 60, 0.2);
+    }
+
+    .btn-doc-app:hover {
+      background: var(--teal);
+      transform: translateY(-1px);
+    }
+
+    .emergency-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #C0392B;
+      background: #FDECEA;
+      border: 1px solid #F5C6C0;
+      padding: 8px 16px;
+      border-radius: 100px;
+      font-weight: 500;
+    }
+
+    /* Page Head */
+    .page-head {
+      padding: 28px 32px 6px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    .page-head .eyebrow {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .page-head .eyebrow::before {
+      content: '';
+      width: 22px;
+      height: 2px;
+      background: var(--coral);
+    }
+
+    .page-head h1 {
+      font-size: clamp(24px, 2.8vw, 34px);
+      margin-bottom: 6px;
+    }
+
+    .page-head p {
+      color: var(--ink-soft);
+      max-width: 720px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* App Layout */
+    .app {
+      max-width: 1440px;
+      margin: 18px auto 60px;
+      padding: 0 32px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Sidebar Controls */
+    .panel {
+      background: #FFF;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      max-height: 84vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-md);
+    }
+
+    .panel::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .panel::-webkit-scrollbar-thumb {
+      background: var(--line);
+      border-radius: 4px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--mist);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .nav-tabs button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .nav-tabs button.active {
+      background: #FFF;
+      color: var(--teal-deep);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .panel h4 {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-soft);
+      margin-bottom: 12px;
+      margin-top: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel h4:first-child {
+      margin-top: 0;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--line);
+      font-family: var(--body);
+      font-size: 13.5px;
+      outline: none;
+      background: var(--mist);
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .field select:focus,
+    .field input:focus {
+      border-color: var(--teal);
+      background: #FFF;
+    }
+
+    .autocomplete {
+      position: relative;
+    }
+
+    .suggestions {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #FFF;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 40;
+      display: none;
+    }
+
+    .suggestions.show {
+      display: block;
+    }
+
+    .suggestions div {
+      padding: 10px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .suggestions div:hover {
+      background: var(--mist);
+    }
+
+    .suggestions .tag {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: var(--teal-deep);
+      background: var(--mist-2);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px dotted var(--line);
+    }
+
+    .toggle-row:last-child {
+      border-bottom: none;
+    }
+
+    .toggle-row span {
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .switch {
+      width: 38px;
+      height: 22px;
+      border-radius: 100px;
+      background: var(--line);
+      position: relative;
+      transition: background .2s;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .switch.on {
+      background: var(--teal);
+    }
+
+    .switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFF;
+      transition: transform .2s;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--teal);
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13.5px;
+      width: 100%;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--coral);
+      color: #FFF;
+      margin-top: 8px;
+      box-shadow: 0 4px 14px rgba(255, 107, 74, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: var(--coral-deep);
+      transform: translateY(-1px);
+    }
+
+    .btn-emergency {
+      background: #FDECEA;
+      color: #C0392B;
+      border: 1px solid #F5C6C0;
+      margin-top: 8px;
+    }
+
+    .btn-emergency:hover {
+      background: #FBDAD6;
+    }
+
+    .btn-ghost {
+      background: var(--mist);
+      color: var(--teal-deep);
+      border: 1px solid var(--line);
+      margin-top: 8px;
+    }
+
+    .btn-ghost:hover {
+      background: var(--line);
+    }
+
+    .seg {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .seg button {
+      text-align: left;
+      padding: 9.5px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      background: var(--mist);
+      color: var(--ink);
+      border: 1.5px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .seg button.active {
+      background: var(--teal-deep);
+      color: #FFF;
+      font-weight: 600;
+    }
+
+    .seg button:hover:not(.active) {
+      border-color: var(--teal);
+      background: #FFF;
+    }
+
+    /* Summary Panel */
+    .summary {
+      display: none;
+      margin-top: 16px;
+      background: var(--mist);
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+    }
+
+    .summary.show {
+      display: block;
+    }
+
+    .summary-stats {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .summary-stats .s {
+      flex: 1;
+      background: #FFF;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      border: 1px solid var(--line);
+    }
+
+    .summary-stats .s .n {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--teal-deep);
+    }
+
+    .summary-stats .s .l {
+      font-family: var(--mono);
+      font-size: 8.5px;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    .route-controls-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .route-controls-row button {
+      flex: 1;
+      padding: 6px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      border-radius: 6px;
+      background: #FFF;
+      border: 1px solid var(--line);
+      color: var(--teal-deep);
+      font-weight: 600;
+    }
+
+    .route-controls-row button:hover {
+      background: var(--mist-2);
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .step {
+      display: flex;
+      gap: 10px;
+      padding: 8px 0;
+      border-left: 2px solid var(--teal);
+      margin-left: 6px;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .step::before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 12px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--teal-deep);
+      border: 2px solid #FFF;
+    }
+
+    .step:last-child {
+      border-left: 2px solid transparent;
+    }
+
+    .step .txt {
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
+    .step .txt b {
+      color: var(--ink);
+    }
+
+    .step .txt small {
+      display: block;
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: 9.5px;
+      margin-top: 2px;
+    }
+
+    /* Legend */
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .legend div {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      color: var(--ink-soft);
+    }
+
+    .legend .sw {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Viewer 3D Container */
+    .viewer-panel {
+      background: #FFF;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 720px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #F8FCFB 0%, #E2EFEF 100%);
+      position: relative;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      outline: none;
+    }
+
+    /* Dynamic 3D Cursor Hover Tooltip */
+    .hover-tag {
+      position: absolute;
+      pointer-events: none;
+      transform: translate(-50%, -120%);
+      background: rgba(8, 63, 60, 0.94);
+      color: #FFF;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+      display: none;
+      z-index: 30;
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .hover-tag.show {
+      display: block;
+    }
+
+    .hover-tag b {
+      font-family: var(--body);
+      font-weight: 600;
+      color: #FFF;
+      margin-right: 6px;
+    }
+
+    .hover-tag span {
+      color: #AEECE4;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    /* Flying Banner */
+    .fly-banner {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 63, 60, 0.94);
+      color: #FFF;
+      padding: 10px 22px;
+      border-radius: 100px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      display: none;
+      letter-spacing: 0.03em;
+      z-index: 25;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+    }
+
+    .fly-banner.show {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fly-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: var(--coral);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Glassmorphic Room Inspection Drawer / Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 35, 31, 0.45);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .glass-modal {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 28px;
+      width: 100%;
+      max-width: 540px;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      transform: translateY(15px);
+      transition: transform 0.25s ease;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-overlay.show .glass-modal {
+      transform: translateY(0);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--mist);
+      color: var(--ink-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      transition: background 0.2s;
+    }
+
+    .modal-close:hover {
+      background: var(--line);
+      color: var(--ink);
+    }
+
+    .modal-header {
+      margin-bottom: 18px;
+    }
+
+    .modal-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 100px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .badge-opd {
+      background: #FCEFD9;
+      color: #8A5D00;
+      border: 1px solid #F5DCA8;
+    }
+
+    .badge-patient {
+      background: #DCEAF9;
+      color: #1B4D75;
+      border: 1px solid #B8D6F5;
+    }
+
+    .badge-emergency {
+      background: #FDECEA;
+      color: #C0392B;
+      border: 1px solid #F5C6C0;
+    }
+
+    .badge-icu {
+      background: #F3E5F5;
+      color: #6A1B9A;
+      border: 1px solid #E1BEE7;
+    }
+
+    .badge-ot {
+      background: #FCE4EC;
+      color: #880E4F;
+      border: 1px solid #F8BBD0;
+    }
+
+    .badge-dept {
+      background: var(--mist-2);
+      color: var(--teal-deep);
+      border: 1px solid var(--line);
+    }
+
+    .modal-title {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+
+    .modal-subtitle {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .modal-body {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--ink);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 16px 0;
+      background: rgba(255, 255, 255, 0.7);
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+    }
+
+    .info-item .lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    .info-item .val {
+      font-weight: 600;
+      color: var(--teal-deep);
+      font-size: 13.5px;
+      margin-top: 2px;
+    }
+
+    .doc-card {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      background: #FFF;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      margin: 14px 0;
+    }
+
+    .doc-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--teal);
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--display);
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .doc-meta h5 {
+      font-size: 15px;
+      color: var(--teal-deep);
+      font-family: var(--body);
+      font-weight: 700;
+    }
+
+    .doc-meta p {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-top: 1px;
+    }
+
+    .services-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .services-tags span {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      background: rgba(11, 94, 89, 0.08);
+      color: var(--teal-deep);
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(11, 94, 89, 0.15);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+    }
+
+    /* Appointment Booking Modal */
+    .spec-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    .spec-tabs button {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 12px;
+      border-radius: 100px;
+      background: var(--mist);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+      color: var(--ink-soft);
+    }
+
+    .spec-tabs button.active {
+      background: var(--teal-deep);
+      color: #FFF;
+      border-color: var(--teal-deep);
+    }
+
+    .time-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .time-slot {
+      text-align: center;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--line);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      background: #FFF;
+      transition: all 0.15s;
+    }
+
+    .time-slot:hover {
+      border-color: var(--teal);
+      background: var(--mist);
+    }
+
+    .time-slot.selected {
+      border-color: var(--teal);
+      background: var(--teal-deep);
+      color: #FFF;
+    }
+
+    .ticket-card {
+      background: linear-gradient(135deg, #083F3C 0%, #0B5E59 100%);
+      color: #FFF;
+      padding: 18px;
+      border-radius: 16px;
+      margin: 14px 0;
+      font-family: var(--mono);
+      box-shadow: 0 10px 20px rgba(8, 63, 60, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .ticket-card h5 {
+      font-family: var(--display);
+      font-size: 18px;
+      color: #FFF;
+      margin-bottom: 8px;
+    }
+
+    .ticket-card .t-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 4px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .ticket-card .t-code {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--coral);
+      margin-top: 8px;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 6px;
+      border-radius: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      #canvas-container {
+        height: 480px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="crumbs">
+      <a href="#">Saveetha Hospital</a> / <span>3D Indoor Wayfinding &amp; Doctor OPD</span>
+    </div>
+    <div class="logo">
+      <svg viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="15" stroke="#0B5E59" stroke-width="1.5" />
+        <path d="M6 17h4l2.5-6L17 23l2.5-9H26" stroke="#FF6B4A" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" />
+      </svg>
+      Saveetha 3D Nav
+    </div>
+    <div class="header-actions">
+      <button class="btn-doc-app" id="openBookingHeaderBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        Book Doctor Appointment
+      </button>
+      <a href="tel:04466726617" class="emergency-chip">Emergency · 044‑6672 6617</a>
+    </div>
+  </header>
+
+  <div class="page-head">
+    <p class="eyebrow">3 Floors · Hyper-Realistic 3D Architectural Model · Doctor &amp; Patient Navigation</p>
+    <h1>Explore Saveetha Hospital in High-Fidelity 3D.</h1>
+    <p>Touch or click any room to inspect medical equipment, doctor availability, and ward beds. Search for a doctor or
+      patient room, book an appointment, and follow the glowing 3D path with smooth overhead flythrough.</p>
+  </div>
+
+  <div class="app">
+    <!-- Sidebar Controls -->
+    <div class="panel">
+      <div class="nav-tabs">
+        <button class="active" data-tab="directionsTab">Directions</button>
+        <button data-tab="doctorsTab">Doctors OPD</button>
+        <button data-tab="roomsTab">Patient Rooms</button>
+      </div>
+
+      <!-- TAB 1: DIRECTIONS -->
+      <div class="tab-content active" id="directionsTab">
+        <h4>Navigation Route</h4>
+        <div class="field autocomplete">
+          <label>Start Location (From)</label>
+          <select id="fromSelect"></select>
+        </div>
+        <div class="field autocomplete">
+          <label>Destination (To)</label>
+          <input type="text" id="toInput" placeholder="Search room, doctor, or ward..." autocomplete="off">
+          <div class="suggestions" id="toSuggest"></div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Wheelchair-accessible (Avoid Stairs)</span>
+          <div class="switch" id="accessToggle"></div>
+        </div>
+
+        <button class="btn btn-primary" id="goBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+          Get Directions &amp; Fly
+        </button>
+        <button class="btn btn-emergency" id="emergencyBtn">Route to Nearest Exit</button>
+        <button class="btn btn-ghost" id="clearBtn">Clear Route</button>
+
+        <div class="summary" id="summary">
+          <div class="summary-stats">
+            <div class="s">
+              <div class="n" id="sumDist">–</div>
+              <div class="l">Metres</div>
+            </div>
+            <div class="s">
+              <div class="n" id="sumTime">–</div>
+              <div class="l">Min Walk</div>
+            </div>
+            <div class="s">
+              <div class="n" id="sumFloors">–</div>
+              <div class="l">Floors</div>
+            </div>
+          </div>
+
+          <div class="route-controls-row">
+            <button id="pauseFlyBtn">⏸ Pause</button>
+            <button id="speedFlyBtn">⚡ 1x Speed</button>
+          </div>
+
+          <div class="steps" id="steps"></div>
+          <button class="btn btn-ghost" id="replayBtn" style="margin-top:12px;">▶ Replay 3D Journey</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: DOCTORS OPD -->
+      <div class="tab-content" id="doctorsTab">
+        <h4>Doctor OPD Chambers</h4>
+        <div class="field">
+          <label>Filter by Specialty</label>
+          <select id="specFilterSelect">
+            <option value="all">All Specialties</option>
+            <option value="General Medicine">General Medicine</option>
+            <option value="Cardiology">Cardiology</option>
+            <option value="Neurology">Neurology</option>
+            <option value="Orthopedics">Orthopedics</option>
+            <option value="Pediatrics">Pediatrics</option>
+            <option value="Surgery">Surgery</option>
+            <option value="Gynecology">Gynecology</option>
+            <option value="Dermatology">Dermatology</option>
+            <option value="Oncology">Oncology</option>
+          </select>
+        </div>
+        <div id="doctorListContainer"
+          style="display:flex; flex-direction:column; gap:8px; max-height: 420px; overflow-y:auto;"></div>
+      </div>
+
+      <!-- TAB 3: PATIENT ROOMS -->
+      <div class="tab-content" id="roomsTab">
+        <h4>Patient Wards &amp; Rooms</h4>
+        <div class="field">
+          <label>Filter Ward Type</label>
+          <select id="wardTypeSelect">
+            <option value="all">All Patient Rooms</option>
+            <option value="vip">VIP Suites</option>
+            <option value="deluxe">Deluxe Suites</option>
+            <option value="icu">ICU Beds &amp; NICU</option>
+            <option value="general">General Patient Rooms</option>
+          </select>
+        </div>
+        <div id="patientRoomListContainer"
+          style="display:flex; flex-direction:column; gap:8px; max-height: 420px; overflow-y:auto;"></div>
+      </div>
+
+      <!-- 3D VIEW & CONTROLS -->
+      <h4>3D View Settings</h4>
+      <div class="seg" id="floorSeg">
+        <button data-mode="all" class="active">All Floors (Expanded)</button>
+        <button data-mode="G">Ground Floor</button>
+        <button data-mode="1">Floor 1</button>
+        <button data-mode="2">Floor 2</button>
+      </div>
+
+      <div class="toggle-row" style="margin-top:10px;"><span>Exploded Floor Lift</span>
+        <div class="switch" id="explodeToggle"></div>
+      </div>
+      <div class="toggle-row"><span>Show Roof Structure</span>
+        <div class="switch" id="roofToggle"></div>
+      </div>
+      <div class="toggle-row"><span>Auto Orbit Rotate</span>
+        <div class="switch" id="rotateToggle"></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label style="font-size:11px; color:var(--ink-soft); font-family:var(--mono);">Wall Opacity</label>
+        <input type="range" id="opacitySlider" min="0.1" max="1" step="0.05" value="0.45">
+      </div>
+
+      <h4>3D Map Legend</h4>
+      <div class="legend">
+        <div><span class="sw" style="background:#E7F1EF; border:1.5px solid var(--teal);"></span> OPD / Dept</div>
+        <div><span class="sw" style="background:#DCEAF9; border:1.5px solid var(--patient);"></span> Patient Room</div>
+        <div><span class="sw" style="background:#FCEFD9; border:1.5px solid var(--doctor);"></span> Doctor Chamber</div>
+        <div><span class="sw" style="background:#F3E5F5; border:1.5px solid var(--icu);"></span> ICU / NICU</div>
+        <div><span class="sw" style="background:#FCE4EC; border:1.5px solid var(--ot);"></span> Operation Theatre</div>
+        <div><span class="sw" style="background:var(--coral);"></span> 3D Path Tube</div>
+      </div>
+    </div>
+
+    <!-- 3D Viewer Canvas -->
+    <div class="viewer-panel">
+      <div id="canvas-container">
+        <div class="fly-banner" id="flyBanner">
+          <div class="fly-spinner"></div>
+          <span id="flyBannerText">Flying to destination…</span>
+        </div>
+        <!-- Hover Tooltip -->
+        <div class="hover-tag" id="hoverTag"><b id="hoverTagName"></b><span id="hoverTagFloor"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Glassmorphic Room Inspection Drawer / Modal -->
+  <div class="modal-overlay" id="roomModal">
+    <div class="glass-modal">
+      <button class="modal-close" id="closeRoomModal">&times;</button>
+      <div class="modal-header">
+        <span class="modal-badge badge-dept" id="modalBadge">OPD Room</span>
+        <h3 class="modal-title" id="modalTitle">Room Name</h3>
+        <div class="modal-subtitle" id="modalSubtitle">Floor 1 · Wing A</div>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <!-- Dynamic Room Details populated by JS -->
+      </div>
+      <div class="modal-actions" id="modalActions">
+        <button class="btn btn-primary" id="modalNavBtn">Navigate Here</button>
+        <button class="btn btn-ghost" id="modalBookBtn">Book Appointment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Doctor Appointment Booking Modal -->
+  <div class="modal-overlay" id="appointmentModal">
+    <div class="glass-modal">
+      <button class="modal-close" id="closeBookingModal">&times;</button>
+      <div class="modal-header">
+        <span class="modal-badge badge-opd">OPD Appointment Booking</span>
+        <h3 class="modal-title">Book Doctor Consultation</h3>
+        <div class="modal-subtitle">Instant Token &amp; Turn-by-Turn Wayfinding</div>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Select Specialty</label>
+          <div class="spec-tabs" id="modalSpecTabs">
+            <button class="active" data-spec="all">All</button>
+            <button data-spec="Cardiology">Cardiology</button>
+            <button data-spec="Neurology">Neurology</button>
+            <button data-spec="Pediatrics">Pediatrics</button>
+            <button data-spec="Surgery">Surgery</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Select Doctor</label>
+          <select id="bookingDocSelect"></select>
+        </div>
+        <div class="field">
+          <label>Select Time Slot (Today)</label>
+          <div class="time-slots" id="timeSlots">
+            <div class="time-slot selected">09:30 AM</div>
+            <div class="time-slot">10:15 AM</div>
+            <div class="time-slot">11:00 AM</div>
+            <div class="time-slot">02:30 PM</div>
+            <div class="time-slot">04:00 PM</div>
+            <div class="time-slot">05:15 PM</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Patient Full Name</label>
+          <input type="text" id="patientNameInput" placeholder="e.g. Ramesh Kumar" value="Ramesh Kumar">
+        </div>
+        <div class="field">
+          <label>Mobile Number</label>
+          <input type="tel" id="patientPhoneInput" placeholder="e.g. +91 98765 43210" value="+91 98765 43210">
+        </div>
+
+        <div id="bookingResult"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="confirmBookingBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          Confirm &amp; Fly to Chamber
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    /* =====================================================================
+       1. BUILDING DATA DICTIONARY & ROOM CATALOGUE
+    ===================================================================== */
+    const COLORS = {
+      dept: 0xE7F1EF, patient: 0xDCEAF9, doctor: 0xFCEFD9, icu: 0xF3E5F5, ot: 0xFCE4EC,
+      lift: 0x0B5E59, stairs: 0x8A6D3B, entrance: 0x083F3C, exit: 0xC0392B,
+      corridor: 0xD3E5E0, floorSlab: 0xF7FBFA, roof: 0xD8E6E2, glass: 0x88C0D0
+    };
+    const EDGE_COLORS = {
+      dept: 0x0B5E59, patient: 0x2E6F9E, doctor: 0xC98A2E, icu: 0x7B1FA2, ot: 0xC2185B,
+      lift: 0x0B5E59, stairs: 0x8A6D3B, entrance: 0x083F3C, exit: 0xC0392B
+    };
+
+    const WALL_H = 3.6, SLAB_H = 0.35, FLOOR_GAP = 4.4, DEPTH = 9.2, GAP = 1.4, CORRIDOR_HALF = 2.6;
+    const FLOORS = ['G', '1', '2'];
+    const FLOOR_BASE_Y = { G: 0, '1': FLOOR_GAP, '2': FLOOR_GAP * 2 };
+    const FLOOR_LABELS = { G: 'Ground Floor', '1': 'Floor 1', '2': 'Floor 2' };
+    const CORE_X = 40, ENTRANCE_X = -42, EXIT_X = 46;
+
+    // Extended Layout Dictionary
+    const FLOOR_LAYOUT = {
+      G: {
+        north: [
+          { name: 'Main Reception', type: 'dept', w: 7.5, desc: 'Central hospital inquiry, patient registration & info desk.' },
+          { name: 'Pharmacy', type: 'dept', w: 6.5, desc: '24/7 Outpatient & Inpatient Pharmacy.' },
+          { name: 'Radiology & X-Ray', type: 'dept', w: 8, desc: 'MRI, CT Scan, X-Ray and Ultrasound diagnostics.' },
+          { name: 'Pathology Lab', type: 'dept', w: 7, desc: 'Blood testing, pathology and diagnostic laboratory.' },
+          { name: 'OPD 101 — Dr. Sharma', type: 'doctor', w: 5.5, doc: { name: 'Dr. Rajesh Sharma', spec: 'General Medicine', exp: '14 Yrs', hours: '09:00 AM - 01:00 PM', fee: '₹500', status: 'Available' } },
+          { name: 'OPD 102 — Dr. Mehta', type: 'doctor', w: 5.5, doc: { name: 'Dr. Suresh Mehta', spec: 'Casualty & Triage', exp: '12 Yrs', hours: '24 Hours Emergency', fee: '₹600', status: 'On Duty' } },
+          { name: 'OPD Booking Desk', type: 'dept', w: 5, desc: 'Appointment registration & token issue counter.' }
+        ],
+        south: [
+          { name: 'Emergency Ward 1', type: 'emergency', w: 10, d: 11, desc: 'Trauma care, resuscitation & acute emergency bay.' },
+          { name: 'Emergency Ward 2', type: 'emergency', w: 9, d: 11, desc: 'Secondary emergency observation ward.' },
+          { name: 'Cafeteria & Lounge', type: 'dept', w: 8.5, desc: 'Food court, coffee bar and visitor lounge.' },
+          { name: 'Patient Room 101', type: 'patient', w: 4.8, d: 6, roomInfo: { bedType: 'Semi-Private Bed', beds: 2, amenities: 'AC, TV, Attached Bath' } },
+          { name: 'Patient Room 102', type: 'patient', w: 4.8, d: 6, roomInfo: { bedType: 'Semi-Private Bed', beds: 2, amenities: 'AC, TV, Attached Bath' } },
+          { name: 'Patient Room 103', type: 'patient', w: 4.8, d: 6, roomInfo: { bedType: 'General Ward Bed', beds: 4, amenities: 'Curtained Privacy, Shared Bath' } },
+          { name: 'Patient Room 104', type: 'patient', w: 4.8, d: 6, roomInfo: { bedType: 'General Ward Bed', beds: 4, amenities: 'Curtained Privacy, Shared Bath' } }
+        ]
+      },
+      '1': {
+        north: [
+          { name: 'OPD 201 — Dr. Rajesh', type: 'doctor', w: 6, doc: { name: 'Dr. V. Rajesh', spec: 'Cardiology', exp: '18 Yrs', hours: '10:00 AM - 02:00 PM', fee: '₹800', status: 'Available' } },
+          { name: 'OPD 202 — Dr. Priya', type: 'doctor', w: 6, doc: { name: 'Dr. Priya Nair', spec: 'Neurology', exp: '15 Yrs', hours: '11:00 AM - 03:00 PM', fee: '₹850', status: 'In Consultation' } },
+          { name: 'OPD 203 — Dr. Kapoor', type: 'doctor', w: 6, doc: { name: 'Dr. Amit Kapoor', spec: 'Orthopedics', exp: '16 Yrs', hours: '09:30 AM - 01:30 PM', fee: '₹750', status: 'Available' } },
+          { name: 'OPD 204 — Dr. Sneha', type: 'doctor', w: 6, doc: { name: 'Dr. Sneha Roy', spec: 'Dermatology', exp: '10 Yrs', hours: '02:00 PM - 06:00 PM', fee: '₹650', status: 'Available' } },
+          { name: 'Nurses Station 1', type: 'dept', w: 6, desc: 'Floor 1 central nursing care & medicine station.' },
+          { name: 'Dialysis Unit', type: 'dept', w: 8, desc: 'Advanced hemodialysis & renal care unit.' }
+        ],
+        south: [
+          { name: 'General Patient Ward A', type: 'patient', w: 9.5, d: 11, roomInfo: { bedType: 'Ward Bed', beds: 6, amenities: 'Central Oxygen, Nursing Station' } },
+          { name: 'General Patient Ward B', type: 'patient', w: 9.5, d: 11, roomInfo: { bedType: 'Ward Bed', beds: 6, amenities: 'Central Oxygen, Nursing Station' } },
+          { name: 'Deluxe Suite 201', type: 'patient', w: 5.5, d: 6.5, roomInfo: { bedType: 'Private Deluxe Suite', beds: 1, amenities: 'Electric Bed, Sofa, Smart TV, Fridge, Recliner' } },
+          { name: 'Deluxe Suite 202', type: 'patient', w: 5.5, d: 6.5, roomInfo: { bedType: 'Private Deluxe Suite', beds: 1, amenities: 'Electric Bed, Sofa, Smart TV, Fridge, Recliner' } },
+          { name: 'Minor OT & Procedures', type: 'ot', w: 8.5, d: 11, desc: 'Minor surgical procedures & outpatient wound care.' }
+        ]
+      },
+      '2': {
+        north: [
+          { name: 'OPD 301 — Dr. Ananya', type: 'doctor', w: 6, doc: { name: 'Dr. Ananya Das', spec: 'Pediatrics', exp: '11 Yrs', hours: '10:00 AM - 01:00 PM', fee: '₹700', status: 'Available' } },
+          { name: 'OPD 302 — Dr. Vikram', type: 'doctor', w: 6, doc: { name: 'Dr. Vikram Sethi', spec: 'Surgery', exp: '20 Yrs', hours: '11:30 AM - 03:30 PM', fee: '₹900', status: 'In Operation Theatre' } },
+          { name: 'OPD 303 — Dr. Kavita', type: 'doctor', w: 6, doc: { name: 'Dr. Kavita Rao', spec: 'Gynecology', exp: '16 Yrs', hours: '09:00 AM - 01:00 PM', fee: '₹750', status: 'Available' } },
+          { name: 'OPD 304 — Dr. Suresh', type: 'doctor', w: 6, doc: { name: 'Dr. Suresh Iyer', spec: 'Oncology', exp: '22 Yrs', hours: '02:00 PM - 05:00 PM', fee: '₹1000', status: 'Available' } },
+          { name: 'Post-Op Recovery Ward', type: 'patient', w: 9, desc: 'Post-surgery recovery & monitoring area.' }
+        ],
+        south: [
+          { name: 'ICU Beds 1-4', type: 'icu', w: 10, d: 11, roomInfo: { bedType: 'ICU Ventilator Bed', beds: 4, amenities: 'Multi-para Monitors, Defibrillator, Ventilators' } },
+          { name: 'NICU Care Unit', type: 'icu', w: 8, d: 11, roomInfo: { bedType: 'Neonatal Incubator', beds: 4, amenities: 'Phototherapy, Neonatal Ventilator' } },
+          { name: 'VIP Suite 301', type: 'patient', w: 6, d: 6.5, roomInfo: { bedType: 'VIP Presidential Suite', beds: 1, amenities: 'Attendant Bedroom, Electric Bed, Living Room, 55" TV' } },
+          { name: 'VIP Suite 302', type: 'patient', w: 6, d: 6.5, roomInfo: { bedType: 'VIP Presidential Suite', beds: 1, amenities: 'Attendant Bedroom, Electric Bed, Living Room, 55" TV' } },
+          { name: 'Operation Theatre 1 (OT 1)', type: 'ot', w: 10, d: 11, desc: 'Ultra-clean modular surgery theatre for cardiac & neuro surgery.' },
+          { name: 'Operation Theatre 2 (OT 2)', type: 'ot', w: 9.5, d: 11, desc: 'General laparoscopic & orthopedic surgery theatre.' }
+        ]
+      }
+    };
+
+    function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''); }
+
+    function layoutRowExplicit(rooms, side) {
+      const total = rooms.reduce((s, r) => s + r.w, 0) + (rooms.length - 1) * GAP;
+      let cursor = -total / 2;
+      return rooms.map(r => {
+        const d = r.d || DEPTH;
+        const z = side === 'N' ? (CORRIDOR_HALF + d / 2) : -(CORRIDOR_HALF + d / 2);
+        const cx = cursor + r.w / 2;
+        cursor += r.w + GAP;
+        return { ...r, x: cx, z, d };
+      });
+    }
+
+    const FLOOR_ROOMS = {};
+    const NODES = {};
+    const EDGES = [];
+
+    FLOORS.forEach(floor => {
+      const rooms = [...layoutRowExplicit(FLOOR_LAYOUT[floor].north, 'N'), ...layoutRowExplicit(FLOOR_LAYOUT[floor].south, 'S')];
+      const core = [
+        { name: 'Main Elevator Lift', type: 'lift', x: CORE_X, z: 3.5, w: 5.5, d: 6 },
+        { name: 'Main Stairwell', type: 'stairs', x: CORE_X, z: -3.5, w: 5.5, d: 6 },
+      ];
+      const extras = [];
+      if (floor === 'G') {
+        extras.push({ name: 'Main Entrance Gate', type: 'entrance', x: ENTRANCE_X, z: 0, w: 5, d: 6 });
+        extras.push({ name: 'Emergency Exit', type: 'exit', x: EXIT_X, z: -3.5, w: 4.5, d: 6 });
+      }
+      const all = [...rooms, ...core, ...extras];
+      FLOOR_ROOMS[floor] = all;
+
+      const corridorPoints = new Map();
+      all.forEach(r => {
+        const id = `${floor}-${slug(r.name)}`;
+        NODES[id] = { id, name: r.name, type: r.type, floor, x: r.x, z: r.z, raw: r };
+        if (r.z === 0) {
+          corridorPoints.set(r.x, id);
+        } else {
+          const cid = `${floor}-c${r.x.toFixed(1)}`;
+          if (!NODES[cid]) NODES[cid] = { id: cid, name: 'Corridor', type: 'corridor', floor, x: r.x, z: 0 };
+          corridorPoints.set(r.x, cid);
+          EDGES.push([id, cid, Math.abs(r.z), true]);
+        }
+      });
+      const sortedX = [...corridorPoints.keys()].sort((a, b) => a - b);
+      for (let i = 1; i < sortedX.length; i++) {
+        EDGES.push([corridorPoints.get(sortedX[i - 1]), corridorPoints.get(sortedX[i]), sortedX[i] - sortedX[i - 1], true]);
+      }
+    });
+
+    EDGES.push(['G-main-elevator-lift', '1-main-elevator-lift', 15, true], ['1-main-elevator-lift', '2-main-elevator-lift', 15, true]);
+    EDGES.push(['G-main-stairwell', '1-main-stairwell', 12, false], ['1-main-stairwell', '2-main-stairwell', 12, false]);
+
+    const adj = {};
+    Object.keys(NODES).forEach(id => adj[id] = []);
+    EDGES.forEach(([a, b, w, acc]) => {
+      if (adj[a]) adj[a].push({ to: b, w, acc });
+      if (adj[b]) adj[b].push({ to: a, w, acc });
+    });
+
+    /* =====================================================================
+       2. A* PATHFINDING ALGORITHM
+    ===================================================================== */
+    function heuristic(n, goal) {
+      if (n.floor !== goal.floor) return 0;
+      return Math.hypot(n.x - goal.x, n.z - goal.z);
+    }
+    function aStar(startId, goalId, avoidStairs) {
+      const goal = NODES[goalId];
+      if (!goal || !NODES[startId]) return null;
+      const open = new Set([startId]);
+      const cameFrom = {}, g = { [startId]: 0 }, f = { [startId]: heuristic(NODES[startId], goal) };
+      while (open.size) {
+        let cur = null, best = Infinity;
+        for (const id of open) if (f[id] < best) { best = f[id]; cur = id; }
+        if (cur === goalId) {
+          const path = [cur];
+          while (cameFrom[cur]) { cur = cameFrom[cur]; path.unshift(cur); }
+          return { path, distance: g[goalId] };
+        }
+        open.delete(cur);
+        for (const e of (adj[cur] || [])) {
+          if (avoidStairs && !e.acc) continue;
+          const t = g[cur] + e.w;
+          if (t < (g[e.to] ?? Infinity)) {
+            cameFrom[e.to] = cur; g[e.to] = t; f[e.to] = t + heuristic(NODES[e.to], goal); open.add(e.to);
+          }
+        }
+      }
+      return null;
+    }
+
+    /* =====================================================================
+       3. THREE.JS SCENE SETUP & HYPER-REALISTIC PROCEDURAL 3D BUILDERS
+    ===================================================================== */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    // High clarity isometric/perspective camera setup
+    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 900);
+    camera.position.set(95, 80, 110);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 6, 0);
+    controls.enableDamping = true; controls.dampingFactor = 0.08;
+    controls.minDistance = 12; controls.maxDistance = 300;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.update();
+
+    // Lighting Setup — Directional Sun, Soft Ambient & Hemisphere
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+    sun.position.set(75, 120, 65); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -110; sun.shadow.camera.right = 110; sun.shadow.camera.top = 110; sun.shadow.camera.bottom = -110;
+    scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0xF1F7F6, 0xD3E5E0, 0.4));
+
+    // Ground Grid Plane
+    const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xEAF2F0, roughness: 0.95 }));
+    groundPlane.rotation.x = -Math.PI / 2; groundPlane.position.y = -0.1; groundPlane.receiveShadow = true;
+    scene.add(groundPlane);
+    scene.add(new THREE.GridHelper(400, 130, 0xD3E5E0, 0xE0ECE8));
+
+    // Materials Storage
+    const wallMaterials = {};
+    function getWallMaterial(type) {
+      if (wallMaterials[type]) return wallMaterials[type];
+      const mat = new THREE.MeshStandardMaterial({ color: EDGE_COLORS[type] || 0x0B5E59, transparent: true, opacity: 0.4, roughness: 0.5 });
+      wallMaterials[type] = mat;
+      return mat;
+    }
+    const floorFillMats = {
+      dept: new THREE.MeshStandardMaterial({ color: COLORS.dept, roughness: 0.7, metalness: 0.1 }),
+      patient: new THREE.MeshStandardMaterial({ color: COLORS.patient, roughness: 0.75 }),
+      doctor: new THREE.MeshStandardMaterial({ color: COLORS.doctor, roughness: 0.7 }),
+      icu: new THREE.MeshStandardMaterial({ color: COLORS.icu, roughness: 0.7 }),
+      ot: new THREE.MeshStandardMaterial({ color: COLORS.ot, roughness: 0.7 }),
+      emergency: new THREE.MeshStandardMaterial({ color: 0xFDECEA, roughness: 0.75 }),
+      lift: new THREE.MeshStandardMaterial({ color: COLORS.lift, roughness: 0.4, metalness: 0.4 }),
+      stairs: new THREE.MeshStandardMaterial({ color: COLORS.stairs, roughness: 0.8 }),
+      entrance: new THREE.MeshStandardMaterial({ color: COLORS.entrance, roughness: 0.4 }),
+      exit: new THREE.MeshStandardMaterial({ color: COLORS.exit, roughness: 0.4 }),
+      corridor: new THREE.MeshStandardMaterial({ color: COLORS.corridor, roughness: 0.85 }),
+    };
+
+    /* ---------- Hyper-Realistic Procedural 3D Furniture & Architecture Builders ---------- */
+    const matMetal = new THREE.MeshStandardMaterial({ color: 0xCFD8DC, metalness: 0.85, roughness: 0.25 });
+    const matChrome = new THREE.MeshStandardMaterial({ color: 0xE0E0E0, metalness: 0.95, roughness: 0.1 });
+    const matBedSheet = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.9 });
+    const matBlanket = new THREE.MeshStandardMaterial({ color: 0x4FC3F7, roughness: 0.8 });
+    const matPillow = new THREE.MeshStandardMaterial({ color: 0xE0F7FA, roughness: 0.8 });
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.6 });
+    const matChairSeat = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.5 });
+    const matMonitorScreen = new THREE.MeshStandardMaterial({ color: 0x002B28, emissive: 0x00FFCC, emissiveIntensity: 0.6, roughness: 0.1 });
+    const matVentilatorScreen = new THREE.MeshStandardMaterial({ color: 0x001A33, emissive: 0x3399FF, emissiveIntensity: 0.6, roughness: 0.1 });
+    const matPlantGreen = new THREE.MeshStandardMaterial({ color: 0x2E7D32, roughness: 0.6 });
+    const matPot = new THREE.MeshStandardMaterial({ color: 0xD84315, roughness: 0.7 });
+    const matGlassWall = new THREE.MeshStandardMaterial({ color: COLORS.glass, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.8 });
+    const matDoorFrame = new THREE.MeshStandardMaterial({ color: 0x37474F, roughness: 0.5 });
+
+    // Realistic Electric Hospital Bed with wheels, control panel, headwall & IV stand
+    function buildHospitalBed(g, x, z, rotY = 0) {
+      const bg = new THREE.Group();
+      bg.position.set(x, SLAB_H + 0.15, z);
+      bg.rotation.y = rotY;
+
+      // Base Castor Wheels
+      const wheelGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12);
+      [[-0.9, -0.4], [0.9, -0.4], [-0.9, 0.4], [0.9, 0.4]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, matChairSeat);
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.08, wz); bg.add(w);
+      });
+
+      // Frame & Hydraulic Lifter
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.25, 1.1), matMetal);
+      frame.position.y = 0.3; bg.add(frame);
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.35), matChrome);
+      column.position.y = 0.175; bg.add(column);
+
+      // Segmented Mattress with raised head section
+      const matBase = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.22, 1.0), matBedSheet);
+      matBase.position.set(0.3, 0.52, 0); bg.add(matBase);
+      const matHead = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 1.0), matBedSheet);
+      matHead.position.set(-0.6, 0.62, 0); matHead.rotation.z = 0.15; bg.add(matHead);
+
+      // Blue Blanket
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.02), matBlanket);
+      blanket.position.set(0.35, 0.64, 0); bg.add(blanket);
+
+      // Pillow
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.75), matPillow);
+      pil.position.set(-0.75, 0.76, 0); bg.add(pil);
+
+      // Metallic Headboard & Footboard
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 1.15), matMetal);
+      hb.position.set(-1.02, 0.55, 0); bg.add(hb);
+      const fb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 1.15), matMetal);
+      fb.position.set(1.02, 0.4, 0); bg.add(fb);
+
+      // Side Rails
+      const rail1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.04), matChrome);
+      rail1.position.set(0, 0.65, 0.52); bg.add(rail1);
+      const rail2 = rail1.clone(); rail2.position.set(0, 0.65, -0.52); bg.add(rail2);
+
+      // IV Drip Pole with dual saline bags
+      const ivPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.9), matChrome);
+      ivPole.position.set(-0.95, 1.05, 0.6); bg.add(ivPole);
+      const ivCross = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.02), matChrome);
+      ivCross.position.set(-0.95, 1.95, 0.6); bg.add(ivCross);
+      const bag1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0xE0F7FA, transparent: true, opacity: 0.85 }));
+      bag1.position.set(-1.08, 1.85, 0.6); bg.add(bag1);
+      const bag2 = bag1.clone(); bag2.position.set(-0.82, 1.85, 0.6); bg.add(bag2);
+
+      // Wall Headwall Console Unit (Oxygen & Suction Meter)
+      const headwall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x90A4AE, roughness: 0.4 }));
+      headwall.position.set(-1.12, 1.2, 0); bg.add(headwall);
+
+      g.add(bg);
+    }
+
+    // Realistic Doctor Consultation Desk, Office Chair, PC & Exam Couch
+    function buildDoctorDeskSet(g, x, z, rotY = 0) {
+      const dg = new THREE.Group();
+      dg.position.set(x, SLAB_H + 0.15, z);
+      dg.rotation.y = rotY;
+
+      // Executive L-Desk Top & Cabinet
+      const deskMain = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.0), matWood);
+      deskMain.position.set(0, 0.75, 0); dg.add(deskMain);
+      const deskReturn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.6), matWood);
+      deskReturn.position.set(-0.55, 0.75, 0.8); dg.add(deskReturn);
+      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.68, 0.55), matWood);
+      cabinet.position.set(-0.55, 0.34, 0.8); dg.add(cabinet);
+
+      // Metal Desk Legs
+      const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72), matChrome);
+      leg1.position.set(0.85, 0.36, -0.4); dg.add(leg1);
+      const leg2 = leg1.clone(); leg2.position.set(0.85, 0.36, 0.4); dg.add(leg2);
+      const leg3 = leg1.clone(); leg3.position.set(-0.85, 0.36, -0.4); dg.add(leg3);
+
+      // Curved Computer Monitor
+      const monStand = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.22), matMetal);
+      monStand.position.set(0, 0.86, -0.15); dg.add(monStand);
+      const mon = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.4, 0.04), matMonitorScreen);
+      mon.position.set(0, 1.08, -0.15); dg.add(mon);
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.02, 0.15), matChairSeat);
+      kb.position.set(0, 0.8, 0.15); dg.add(kb);
+
+      // Doctor Ergonomic Swivel Chair
+      const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.55), matChairSeat);
+      chairSeat.position.set(0, 0.48, -0.85); dg.add(chairSeat);
+      const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.75, 0.06), matChairSeat);
+      chairBack.position.set(0, 0.88, -1.1); dg.add(chairBack);
+      const chairPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45), matChrome);
+      chairPole.position.set(0, 0.225, -0.85); dg.add(chairPole);
+
+      // Patient Consultation Chairs (2 Facing Desk)
+      [[-0.5, 0.8], [0.5, 0.8]].forEach(([cx, cz]) => {
+        const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), new THREE.MeshStandardMaterial({ color: 0x37474F, roughness: 0.6 }));
+        cSeat.position.set(cx, 0.45, cz); dg.add(cSeat);
+        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x37474F, roughness: 0.6 }));
+        cBack.position.set(cx, 0.7, cz + 0.23); dg.add(cBack);
+      });
+
+      // Padded Patient Examination Couch with paper roll header
+      const couch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 0.85), new THREE.MeshStandardMaterial({ color: 0x1B4D75, roughness: 0.5 }));
+      couch.position.set(1.8, 0.24, -0.1); dg.add(couch);
+      const couchPillow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.8), matBedSheet);
+      couchPillow.rotation.z = Math.PI / 2; couchPillow.position.set(0.9, 0.52, -0.1); dg.add(couchPillow);
+
+      g.add(dg);
+    }
+
+    // High-tech ICU / Ventilator / NICU Setup
+    function buildICUSetup(g, x, z) {
+      const ig = new THREE.Group();
+      ig.position.set(x, SLAB_H + 0.15, z);
+
+      // Bed
+      buildHospitalBed(ig, 0, 0, 0);
+
+      // Ventilator Cart Workstation
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.5), matMetal);
+      vent.position.set(-1.4, 0.65, -0.2); ig.add(vent);
+      const ventScr = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.04), matVentilatorScreen);
+      ventScr.position.set(-1.4, 1.15, 0.06); ig.add(ventScr);
+
+      // Multi-parameter Monitor on Pole Stand
+      const monPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7), matChrome);
+      monPole.position.set(1.4, 0.85, -0.4); ig.add(monPole);
+      const monBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.15), matMonitorScreen);
+      monBox.position.set(1.4, 1.45, -0.4); ig.add(monBox);
+
+      g.add(ig);
+    }
+
+    // Operation Theatre Surgical Bed, Dual Overhead LED Lamps & Anesthesia Station
+    function buildSurgicalSet(g, x, z) {
+      const sg = new THREE.Group();
+      sg.position.set(x, SLAB_H + 0.15, z);
+
+      // Hydraulic Surgical Bed
+      const otTable = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.55, 0.95), matChrome);
+      otTable.position.y = 0.3; sg.add(otTable);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.9), matChairSeat);
+      pad.position.y = 0.62; sg.add(pad);
+
+      // Dual Articulated Overhead Surgical Lamp Dishes
+      const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4), matChrome);
+      lampPole.position.set(0, 1.2, 0); sg.add(lampPole);
+
+      [[-0.6, 0.5], [0.6, -0.5]].forEach(([lx, lz]) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0), matChrome);
+        arm.rotation.z = Math.PI / 3; arm.position.set(lx / 2, 2.2, lz / 2); sg.add(arm);
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFFFFF, emissiveIntensity: 0.9 }));
+        dish.position.set(lx, 2.05, lz); sg.add(dish);
+      });
+
+      // Anesthesia Machine Workstation
+      const anest = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x78909C, roughness: 0.4 }));
+      anest.position.set(-1.8, 0.7, -1.0); sg.add(anest);
+
+      g.add(sg);
+    }
+
+    // Curved Reception Desk Counter & Lounge Sofas
+    function buildReceptionDeskSet(g, x, z) {
+      const rg = new THREE.Group();
+      rg.position.set(x, SLAB_H + 0.15, z);
+
+      // Counter
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 1.3), new THREE.MeshStandardMaterial({ color: 0x0B5E59, roughness: 0.3, metalness: 0.2 }));
+      desk.position.y = 0.475; rg.add(desk);
+      const topGlass = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.05, 1.4), matGlassWall);
+      topGlass.position.y = 0.96; rg.add(topGlass);
+
+      // Potted Ficus Plants
+      [[-2.6, 0], [2.6, 0]].forEach(([px, pz]) => {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.65), matPot);
+        pot.position.set(px, 0.325, pz); rg.add(pot);
+        const foliage = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), matPlantGreen);
+        foliage.position.set(px, 0.9, pz); rg.add(foliage);
+      });
+
+      g.add(rg);
+    }
+
+    /* ---------- Architectural 3D Scene Construction ---------- */
+    const clickable = [];
+    const floorGroups = { G: new THREE.Group(), '1': new THREE.Group(), '2': new THREE.Group() };
+    FLOORS.forEach(f => scene.add(floorGroups[f]));
+
+    function buildRoomMesh(room, baseY, group, floor) {
+      const g = new THREE.Group();
+      g.position.set(room.x, baseY, room.z);
+
+      // Textured Floor Slab
+      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(room.w - 0.25, 0.16, room.d - 0.25), floorFillMats[room.type] || floorFillMats.dept);
+      floorMesh.position.y = SLAB_H / 2 + 0.08;
+      floorMesh.receiveShadow = true;
+      floorMesh.userData = { id: `${floor}-${slug(room.name)}`, name: room.name, type: room.type, floor, raw: room };
+      clickable.push(floorMesh);
+      g.add(floorMesh);
+
+      // Walls with Door Openings & Frames
+      const wt = 0.2, wallMat = (room.type === 'dept' || room.type === 'patient') ? matGlassWall : getWallMaterial(room.type), wallY = SLAB_H + WALL_H / 2;
+
+      // Outer walls (leave open door frame toward corridor)
+      const walls = [
+        { w: room.w, d: wt, x: 0, z: -room.d / 2 },
+        { w: room.w, d: wt, x: 0, z: room.d / 2 },
+        { w: wt, d: room.d, x: -room.w / 2, z: 0 },
+        { w: wt, d: room.d, x: room.w / 2, z: 0 }
+      ];
+      walls.forEach((wd, i) => {
+        if (room.z > 0 && i === 1) {
+          // Corridor wall with realistic doorway opening
+          const sideW = (room.w - 2.2) / 2;
+          const wLeft = new THREE.Mesh(new THREE.BoxGeometry(sideW, WALL_H, wt), wallMat);
+          wLeft.position.set(-room.w / 2 + sideW / 2, wallY, wd.z); g.add(wLeft);
+          const wRight = new THREE.Mesh(new THREE.BoxGeometry(sideW, WALL_H, wt), wallMat);
+          wRight.position.set(room.w / 2 - sideW / 2, wallY, wd.z); g.add(wRight);
+
+          // Door Frame Header
+          const dHeader = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.7, wt + 0.05), matDoorFrame);
+          dHeader.position.set(0, SLAB_H + WALL_H - 0.35, wd.z); g.add(dHeader);
+          return;
+        }
+        if (room.z < 0 && i === 0) {
+          const sideW = (room.w - 2.2) / 2;
+          const wLeft = new THREE.Mesh(new THREE.BoxGeometry(sideW, WALL_H, wt), wallMat);
+          wLeft.position.set(-room.w / 2 + sideW / 2, wallY, wd.z); g.add(wLeft);
+          const wRight = new THREE.Mesh(new THREE.BoxGeometry(sideW, WALL_H, wt), wallMat);
+          wRight.position.set(room.w / 2 - sideW / 2, wallY, wd.z); g.add(wRight);
+
+          const dHeader = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.7, wt + 0.05), matDoorFrame);
+          dHeader.position.set(0, SLAB_H + WALL_H - 0.35, wd.z); g.add(dHeader);
+          return;
+        }
+
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(wd.w, WALL_H, wd.d), wallMat);
+        mesh.position.set(wd.x, wallY, wd.z); mesh.castShadow = true;
+        g.add(mesh);
+      });
+
+      // Hyper-Realistic Furniture Placement
+      if (room.type === 'patient' || room.type === 'emergency') {
+        if (room.w > 7) {
+          buildHospitalBed(g, -2.4, 0, 0);
+          buildHospitalBed(g, 2.4, 0, 0);
+        } else {
+          buildHospitalBed(g, 0, 0, 0);
+        }
+      } else if (room.type === 'icu') {
+        buildICUSetup(g, 0, 0);
+      } else if (room.type === 'doctor') {
+        buildDoctorDeskSet(g, 0, 0, 0);
+      } else if (room.name.includes('Reception') || room.name.includes('Cafeteria')) {
+        buildReceptionDeskSet(g, 0, 0);
+      } else if (room.type === 'ot') {
+        buildSurgicalSet(g, 0, 0);
+      }
+
+      group.add(g);
+    }
+
+    function buildStairSteps(room, baseY, group) {
+      const steps = 10, stepDepth = room.d / steps;
+      for (let i = 0; i < steps; i++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(room.w - 0.6, 0.18 + i * 0.02, stepDepth - 0.15), floorFillMats.stairs);
+        step.position.set(room.x, baseY + SLAB_H + 0.1 + i * 0.28, room.z - room.d / 2 + stepDepth * (i + 0.5));
+        step.castShadow = true; group.add(step);
+      }
+
+      // Handrail
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, room.d * 1.1), matChrome);
+      rail.rotation.x = Math.PI / 4; rail.position.set(room.x + room.w / 2 - 0.3, baseY + SLAB_H + 2.0, room.z);
+      group.add(rail);
+    }
+
+    function buildFloorSlab(baseY, group) {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(102, SLAB_H, 28), new THREE.MeshStandardMaterial({ color: COLORS.floorSlab, roughness: 0.9 }));
+      slab.position.set(2, baseY, 0); slab.receiveShadow = true; group.add(slab);
+    }
+
+    FLOORS.forEach(floor => {
+      buildFloorSlab(FLOOR_BASE_Y[floor], floorGroups[floor]);
+      FLOOR_ROOMS[floor].forEach(room => {
+        buildRoomMesh(room, FLOOR_BASE_Y[floor], floorGroups[floor], floor);
+        if (room.type === 'stairs') buildStairSteps(room, FLOOR_BASE_Y[floor], floorGroups[floor]);
+      });
+    });
+
+    // Elevator Core Shaft with Metallic Silver Doors
+    const shaftTop = FLOOR_BASE_Y['2'] + WALL_H + SLAB_H;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(5.8, shaftTop, 6.8), new THREE.MeshStandardMaterial({ color: COLORS.lift, transparent: true, opacity: 0.15 }));
+    shaft.position.set(CORE_X, shaftTop / 2, 3.5);
+    scene.add(shaft);
+
+    FLOORS.forEach(f => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 0.1), matChrome);
+      door.position.set(CORE_X, FLOOR_BASE_Y[f] + SLAB_H + 1.3, 0.4);
+      floorGroups[f].add(door);
+    });
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(102, 0.4, 28), new THREE.MeshStandardMaterial({ color: COLORS.roof, roughness: 0.8 }));
+    roof.position.set(2, shaftTop + 0.2, 0); roof.castShadow = true; roof.visible = false;
+    scene.add(roof);
+
+    /* =====================================================================
+       4. ANIMATED ROUTE SHADER / TUBE RENDERING
+    ===================================================================== */
+    let routeObjects = [];
+    let routePulseTime = 0;
+
+    function clearRoute() {
+      routeObjects.forEach(o => o.parent && o.parent.remove(o));
+      routeObjects = [];
+      document.getElementById('summary').classList.remove('show');
+    }
+
+    function nodeWorldPos(id) {
+      const n = NODES[id];
+      return new THREE.Vector3(n.x, FLOOR_BASE_Y[n.floor] + SLAB_H + 0.45, n.z);
+    }
+
+    function drawRoute(path) {
+      clearRoute();
+      let segStart = 0;
+      for (let i = 1; i <= path.length; i++) {
+        if (i === path.length || NODES[path[i]].floor !== NODES[path[i - 1]].floor) {
+          const seg = path.slice(segStart, i);
+          if (seg.length > 1) {
+            const pts = seg.map(nodeWorldPos);
+            const curve = new THREE.CatmullRomCurve3(pts);
+            const tubeGeo = new THREE.TubeGeometry(curve, Math.max(16, seg.length * 8), 0.32, 8, false);
+
+            // Animated Glowing Tube Material
+            const tubeMat = new THREE.MeshStandardMaterial({
+              color: 0xFF6B4A, emissive: 0xFF6B4A, emissiveIntensity: 0.75, roughness: 0.25
+            });
+            const tube = new THREE.Mesh(tubeGeo, tubeMat);
+            floorGroups[NODES[seg[0]].floor].add(tube);
+            routeObjects.push(tube);
+          }
+          segStart = i;
+        }
+      }
+
+      const startPos = nodeWorldPos(path[0]), endPos = nodeWorldPos(path[path.length - 1]);
+      const startMarker = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), new THREE.MeshStandardMaterial({ color: 0x2FBF71, emissive: 0x2FBF71, emissiveIntensity: 0.7 }));
+      startMarker.position.copy(startPos).setY(startPos.y + 0.75);
+      floorGroups[NODES[path[0]].floor].add(startMarker); routeObjects.push(startMarker);
+
+      const endMarker = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.0, 16), new THREE.MeshStandardMaterial({ color: 0xFF6B4A, emissive: 0xFF6B4A, emissiveIntensity: 0.8 }));
+      endMarker.position.copy(endPos).setY(endPos.y + 1.8);
+      endMarker.rotation.x = Math.PI;
+      floorGroups[NODES[path[path.length - 1]].floor].add(endMarker); routeObjects.push(endMarker);
+    }
+
+    /* =====================================================================
+       5. PERFECTED CAMERA FLYTHROUGH — HIGH ISOMETRIC CLEARANCE VIEW
+       (Eliminates extreme zoom-in and wall clipping so the full path is visible)
+    ===================================================================== */
+    let isFlying = false, isPausedFly = false, flySpeedMultiplier = 1;
+    let lastPath = null;
+    const flyBanner = document.getElementById('flyBanner');
+    const flyBannerText = document.getElementById('flyBannerText');
+
+    function tween(duration, onUpdate, onComplete) {
+      const start = performance.now();
+      function step(now) {
+        if (isPausedFly) { requestAnimationFrame(step); return; }
+        const elapsed = (now - start) * flySpeedMultiplier;
+        const t = Math.min(1, elapsed / duration);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        onUpdate(e);
+        if (t < 1) requestAnimationFrame(step); else if (onComplete) onComplete();
+      }
+      requestAnimationFrame(step);
+    }
+
+    function flyRoute(path) {
+      const pts = path.map(nodeWorldPos);
+      if (pts.length < 2) return;
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const startPos = pts[0], endPos = pts[pts.length - 1];
+
+      isFlying = true; isPausedFly = false;
+      controls.enabled = false;
+      flyBannerText.textContent = 'Zooming to starting location…';
+      flyBanner.classList.add('show');
+
+      const camFrom = camera.position.clone();
+      const targetFrom = controls.target.clone();
+
+      // OPTIMAL HIGH OVERHEAD ISOMETRIC OFFSET — 24 units vertical clearance & 24 units back
+      const camOffset = new THREE.Vector3(22, 22, 22);
+      const startCamPos = startPos.clone().add(camOffset);
+
+      // Phase 1: Smooth transition to starting perspective
+      tween(1100, e => {
+        camera.position.lerpVectors(camFrom, startCamPos, e);
+        controls.target.lerpVectors(targetFrom, startPos, e);
+      }, () => {
+        flyBannerText.textContent = 'Flying along the 3D route…';
+        const travelDuration = Math.min(9500, Math.max(3500, curve.getLength() * 55));
+
+        // Phase 2: Travel along curve while keeping elevated overview clearance
+        tween(travelDuration, e => {
+          const pt = curve.getPointAt(e);
+          controls.target.copy(pt);
+          // Camera stays elevated high enough so full path, corridors and room layout remain clearly visible
+          camera.position.set(pt.x + 22, pt.y + 22, pt.z + 22);
+        }, () => {
+          flyBannerText.textContent = 'You have arrived at your destination!';
+          const camMid = camera.position.clone();
+          const endCamPos = endPos.clone().add(new THREE.Vector3(20, 20, 20));
+
+          // Phase 3: Settle smoothly at target room view
+          tween(1000, e => {
+            camera.position.lerpVectors(camMid, endCamPos, e);
+            controls.target.lerpVectors(pts[pts.length - 1], endPos, e);
+          }, () => {
+            isFlying = false;
+            controls.enabled = true;
+            setTimeout(() => flyBanner.classList.remove('show'), 1600);
+          });
+        });
+      });
+    }
+
+    document.getElementById('pauseFlyBtn').addEventListener('click', function () {
+      isPausedFly = !isPausedFly;
+      this.textContent = isPausedFly ? '▶ Resume' : '⏸ Pause';
+    });
+    document.getElementById('speedFlyBtn').addEventListener('click', function () {
+      flySpeedMultiplier = flySpeedMultiplier === 1 ? 2 : 1;
+      this.textContent = flySpeedMultiplier === 2 ? '⚡ 2x Speed' : '⚡ 1x Speed';
+    });
+
+    /* =====================================================================
+       6. RAYCASTING HOVER & CLICK INSPECTION HANDLERS
+    ===================================================================== */
+    const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+    const hoverTag = document.getElementById('hoverTag'), hoverTagName = document.getElementById('hoverTagName'), hoverTagFloor = document.getElementById('hoverTagFloor');
+
+    let hoveredObject = null;
+    const roomModal = document.getElementById('roomModal');
+
+    renderer.domElement.addEventListener('mousemove', e => {
+      if (isFlying) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickable, false);
+
+      if (hits.length) {
+        const obj = hits[0].object;
+        if (hoveredObject !== obj) {
+          if (hoveredObject) hoveredObject.material.emissive.setHex(0x000000);
+          hoveredObject = obj;
+          hoveredObject.material.emissive.setHex(0x0B5E59);
+          hoveredObject.material.emissiveIntensity = 0.45;
+        }
+        const d = obj.userData;
+        hoverTagName.textContent = d.name;
+        hoverTagFloor.textContent = FLOOR_LABELS[d.floor];
+        hoverTag.style.left = `${e.clientX - rect.left}px`;
+        hoverTag.style.top = `${e.clientY - rect.top}px`;
+        hoverTag.classList.add('show');
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        if (hoveredObject) hoveredObject.material.emissive.setHex(0x000000);
+        hoveredObject = null;
+        hoverTag.classList.remove('show');
+        renderer.domElement.style.cursor = 'default';
+      }
+    });
+
+    renderer.domElement.addEventListener('click', e => {
+      if (isFlying) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(clickable, false);
+
+      if (hits.length) {
+        const d = hits[0].object.userData;
+        openRoomInspectionModal(d);
+      }
+    });
+
+    function openRoomInspectionModal(d) {
+      const raw = d.raw || {};
+      document.getElementById('modalTitle').textContent = d.name;
+      document.getElementById('modalSubtitle').textContent = `${FLOOR_LABELS[d.floor]} · Wing ${d.z > 0 ? 'North' : 'South'}`;
+
+      const badge = document.getElementById('modalBadge');
+      badge.className = 'modal-badge ' + (
+        d.type === 'doctor' ? 'badge-opd' :
+          d.type === 'patient' ? 'badge-patient' :
+            d.type === 'emergency' ? 'badge-emergency' :
+              d.type === 'icu' ? 'badge-icu' :
+                d.type === 'ot' ? 'badge-ot' : 'badge-dept'
+      );
+      badge.textContent = d.type.toUpperCase();
+
+      let bodyHtml = '';
+      if (raw.doc) {
+        bodyHtml = `
+          <div class="doc-card">
+            <div class="doc-avatar">${raw.doc.name.split(' ').map(n => n[0]).join('')}</div>
+            <div class="doc-meta">
+              <h5>${raw.doc.name}</h5>
+              <p>${raw.doc.spec} · ${raw.doc.exp} Experience</p>
+            </div>
+          </div>
+          <div class="info-grid">
+            <div class="info-item"><div class="lbl">Timings</div><div class="val">${raw.doc.hours}</div></div>
+            <div class="info-item"><div class="lbl">Consultation Fee</div><div class="val">${raw.doc.fee}</div></div>
+            <div class="info-item"><div class="lbl">Status</div><div class="val" style="color:var(--teal);">${raw.doc.status}</div></div>
+            <div class="info-item"><div class="lbl">Room Code</div><div class="val">${d.id}</div></div>
+          </div>
+        `;
+      } else if (raw.roomInfo) {
+        bodyHtml = `
+          <div class="info-grid">
+            <div class="info-item"><div class="lbl">Bed Category</div><div class="val">${raw.roomInfo.bedType}</div></div>
+            <div class="info-item"><div class="lbl">Capacity</div><div class="val">${raw.roomInfo.beds} Beds</div></div>
+            <div class="info-item"><div class="lbl">Amenities</div><div class="val">${raw.roomInfo.amenities}</div></div>
+            <div class="info-item"><div class="lbl">Nursing Unit</div><div class="val">${FLOOR_LABELS[d.floor]} Care</div></div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `<p style="margin-top:10px;">${raw.desc || 'Hospital department facility providing specialized health care services.'}</p>`;
+      }
+
+      bodyHtml += `
+        <div style="margin-top:12px;"><div class="lbl" style="font-family:var(--mono); font-size:10px; color:var(--ink-soft);">AVAILABLE SERVICES &amp; EQUIPMENT</div>
+        <div class="services-tags">
+          <span>Central Oxygen Line</span><span>Emergency Call Bell</span><span>Multi-Para ECG</span><span>Wheelchair Ramp</span>
+        </div></div>
+      `;
+
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+
+      const modalNavBtn = document.getElementById('modalNavBtn');
+      modalNavBtn.onclick = () => {
+        roomModal.classList.remove('show');
+        computeAndRender(fromSelect.value, d.id);
+      };
+
+      const modalBookBtn = document.getElementById('modalBookBtn');
+      if (d.type === 'doctor') {
+        modalBookBtn.style.display = 'block';
+        modalBookBtn.onclick = () => {
+          roomModal.classList.remove('show');
+          openDoctorBookingModal(raw.doc);
+        };
+      } else {
+        modalBookBtn.style.display = 'none';
+      }
+
+      roomModal.classList.add('show');
+    }
+
+    document.getElementById('closeRoomModal').addEventListener('click', () => roomModal.classList.remove('show'));
+
+    /* =====================================================================
+       7. SIDEBAR TABS & DIRECTORY POPULATION
+    ===================================================================== */
+    document.querySelectorAll('.nav-tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Populate Doctor List in Sidebar
+    const doctorListContainer = document.getElementById('doctorListContainer');
+    const specFilterSelect = document.getElementById('specFilterSelect');
+
+    function renderDoctorsList(filter = 'all') {
+      const docs = Object.values(NODES).filter(n => n.type === 'doctor');
+      doctorListContainer.innerHTML = '';
+      docs.forEach(n => {
+        const doc = n.raw.doc;
+        if (!doc) return;
+        if (filter !== 'all' && doc.spec !== filter) return;
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background:var(--mist); padding:10px 12px; border-radius:10px; border:1px solid var(--line); cursor:pointer; font-size:12.5px;';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="color:var(--teal-deep);">${doc.name}</b>
+            <span style="font-family:var(--mono); font-size:9.5px; background:#FCEFD9; color:#8A5D00; padding:2px 6px; border-radius:4px;">${doc.spec}</span>
+          </div>
+          <div style="font-size:11px; color:var(--ink-soft); margin-top:2px;">${FLOOR_LABELS[n.floor]} · ${doc.hours}</div>
+        `;
+        card.onclick = () => computeAndRender(fromSelect.value, n.id);
+        doctorListContainer.appendChild(card);
+      });
+    }
+    specFilterSelect.addEventListener('change', e => renderDoctorsList(e.target.value));
+    renderDoctorsList();
+
+    // Populate Patient Rooms List in Sidebar
+    const patientRoomListContainer = document.getElementById('patientRoomListContainer');
+    const wardTypeSelect = document.getElementById('wardTypeSelect');
+
+    function renderPatientRoomsList(filter = 'all') {
+      const rooms = Object.values(NODES).filter(n => ['patient', 'icu', 'emergency'].includes(n.type));
+      patientRoomListContainer.innerHTML = '';
+      rooms.forEach(n => {
+        const card = document.createElement('div');
+        card.style.cssText = 'background:var(--mist); padding:10px 12px; border-radius:10px; border:1px solid var(--line); cursor:pointer; font-size:12.5px;';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="color:var(--teal-deep);">${n.name}</b>
+            <span style="font-family:var(--mono); font-size:9.5px; background:var(--mist-2); color:var(--teal); padding:2px 6px; border-radius:4px;">${FLOOR_LABELS[n.floor]}</span>
+          </div>
+          <div style="font-size:11px; color:var(--ink-soft); margin-top:2px;">${n.raw.roomInfo ? n.raw.roomInfo.bedType : 'Ward Unit'}</div>
+        `;
+        card.onclick = () => computeAndRender(fromSelect.value, n.id);
+        patientRoomListContainer.appendChild(card);
+      });
+    }
+    wardTypeSelect.addEventListener('change', e => renderPatientRoomsList(e.target.value));
+    renderPatientRoomsList();
+
+    /* =====================================================================
+       8. DOCTOR APPOINTMENT BOOKING MODAL & WORKFLOW
+    ===================================================================== */
+    const appointmentModal = document.getElementById('appointmentModal');
+    const bookingDocSelect = document.getElementById('bookingDocSelect');
+    const openBookingHeaderBtn = document.getElementById('openBookingHeaderBtn');
+
+    function openDoctorBookingModal(preselectedDoc = null) {
+      const docs = Object.values(NODES).filter(n => n.type === 'doctor');
+      bookingDocSelect.innerHTML = '';
+      docs.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n.id;
+        opt.textContent = `${n.raw.doc.name} (${n.raw.doc.spec} — ${FLOOR_LABELS[n.floor]})`;
+        bookingDocSelect.appendChild(opt);
+      });
+
+      if (preselectedDoc) {
+        const targetNode = docs.find(n => n.raw.doc && n.raw.doc.name === preselectedDoc.name);
+        if (targetNode) bookingDocSelect.value = targetNode.id;
+      }
+      document.getElementById('bookingResult').innerHTML = '';
+      appointmentModal.classList.add('show');
+    }
+
+    openBookingHeaderBtn.addEventListener('click', () => openDoctorBookingModal());
+    document.getElementById('closeBookingModal').addEventListener('click', () => appointmentModal.classList.remove('show'));
+
+    document.querySelectorAll('#timeSlots .time-slot').forEach(slot => {
+      slot.addEventListener('click', () => {
+        document.querySelectorAll('#timeSlots .time-slot').forEach(s => s.classList.remove('selected'));
+        slot.classList.add('selected');
+      });
+    });
+
+    document.getElementById('confirmBookingBtn').addEventListener('click', () => {
+      const docId = bookingDocSelect.value;
+      const docNode = NODES[docId];
+      const pName = document.getElementById('patientNameInput').value || 'Patient';
+      const token = 'APT-' + Math.floor(10000 + Math.random() * 90000);
+
+      document.getElementById('bookingResult').innerHTML = `
+        <div class="ticket-card">
+          <h5>Appointment Confirmed!</h5>
+          <div class="t-row"><span>Patient:</span><b>${pName}</b></div>
+          <div class="t-row"><span>Doctor:</span><b>${docNode.raw.doc.name}</b></div>
+          <div class="t-row"><span>Chamber:</span><b>${docNode.name} (${FLOOR_LABELS[docNode.floor]})</b></div>
+          <div class="t-code">TOKEN ID: ${token}</div>
+        </div>
+      `;
+
+      setTimeout(() => {
+        appointmentModal.classList.remove('show');
+        computeAndRender(fromSelect.value, docId);
+      }, 1800);
+    });
+
+    /* =====================================================================
+       9. DIRECTIONS & AUTOCOMPLETE FORM LOGIC
+    ===================================================================== */
+    const searchableNodes = Object.values(NODES).filter(n => ['dept', 'patient', 'doctor', 'emergency', 'icu', 'ot', 'entrance'].includes(n.type));
+    const fromSelect = document.getElementById('fromSelect');
+
+    searchableNodes.forEach(n => {
+      const opt = document.createElement('option'); opt.value = n.id; opt.textContent = `${n.name} (${FLOOR_LABELS[n.floor]})`;
+      fromSelect.appendChild(opt);
+    });
+    fromSelect.value = 'G-main-entrance-gate';
+
+    const toInput = document.getElementById('toInput'), toSuggest = document.getElementById('toSuggest');
+    let selectedTo = null, accessMode = false;
+
+    toInput.addEventListener('input', () => {
+      const q = toInput.value.toLowerCase().trim(); selectedTo = null;
+      if (!q) { toSuggest.classList.remove('show'); return; }
+      const matches = searchableNodes.filter(n => n.name.toLowerCase().includes(q) || (n.raw.doc && n.raw.doc.spec.toLowerCase().includes(q))).slice(0, 8);
+      toSuggest.innerHTML = matches.map(n => `<div data-id="${n.id}"><span>${n.name}</span><span class="tag">${FLOOR_LABELS[n.floor]}</span></div>`).join('') || `<div style="color:var(--ink-soft);">No matches found</div>`;
+      toSuggest.classList.add('show');
+    });
+
+    toSuggest.addEventListener('click', e => {
+      const row = e.target.closest('div[data-id]'); if (!row) return;
+      const node = NODES[row.dataset.id]; toInput.value = node.name; selectedTo = node.id; toSuggest.classList.remove('show');
+    });
+
+    document.addEventListener('click', e => { if (!e.target.closest('.autocomplete')) toSuggest.classList.remove('show'); });
+
+    document.getElementById('accessToggle').addEventListener('click', function () {
+      accessMode = !accessMode; this.classList.toggle('on', accessMode);
+    });
+
+    function buildSteps(path) {
+      const segments = []; let seg = [path[0]];
+      for (let i = 1; i < path.length; i++) {
+        if (NODES[path[i]].floor !== NODES[path[i - 1]].floor) { segments.push({ floor: NODES[path[i - 1]].floor, nodes: seg }); seg = [path[i]]; }
+        else seg.push(path[i]);
+      }
+      segments.push({ floor: NODES[path[path.length - 1]].floor, nodes: seg });
+      return segments;
+    }
+    function named(id) { const n = NODES[id]; return (n.type === 'corridor') ? null : n.name; }
+
+    function renderSummary(route) {
+      const { path, distance } = route;
+      document.getElementById('sumDist').textContent = Math.round(distance);
+      document.getElementById('sumTime').textContent = Math.max(1, Math.round(distance / 1.2 / 60));
+      document.getElementById('sumFloors').textContent = new Set(path.map(id => NODES[id].floor)).size;
+      const segments = buildSteps(path);
+      let html = '';
+      segments.forEach((seg, i) => {
+        const stops = seg.nodes.map(named).filter(Boolean);
+        html += `<div class="step"><div class="txt"><b>${FLOOR_LABELS[seg.floor]}:</b> ${stops[0] || 'Corridor'} → ${stops[stops.length - 1] || 'Corridor'}</div></div>`;
+        if (i < segments.length - 1) html += `<div class="step"><div class="txt"><b>Take Elevator Lift / Stairs</b> to ${FLOOR_LABELS[segments[i + 1].floor]}<small>Inter-floor connection</small></div></div>`;
+      });
+      document.getElementById('steps').innerHTML = html;
+      document.getElementById('summary').classList.add('show');
+    }
+
+    function computeAndRender(fromId, toId) {
+      const route = aStar(fromId, toId, accessMode);
+      if (!route) {
+        document.getElementById('steps').innerHTML = `<div class="step"><div class="txt"><b>No accessible route found.</b><small>Try disabling wheelchair-accessible mode.</small></div></div>`;
+        document.getElementById('summary').classList.add('show');
+        return;
+      }
+      lastPath = route.path;
+      drawRoute(route.path);
+      renderSummary(route);
+      document.querySelectorAll('#floorSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'all'));
+      applyFloorMode('all');
+      flyRoute(route.path);
+    }
+
+    document.getElementById('goBtn').addEventListener('click', () => {
+      if (!selectedTo) {
+        const q = toInput.value.toLowerCase().trim();
+        const m = searchableNodes.find(n => n.name.toLowerCase() === q) || searchableNodes.find(n => n.name.toLowerCase().includes(q));
+        if (m) selectedTo = m.id;
+      }
+      if (!selectedTo) { toInput.focus(); return; }
+      computeAndRender(fromSelect.value, selectedTo);
+    });
+
+    document.getElementById('emergencyBtn').addEventListener('click', () => {
+      const exits = Object.values(NODES).filter(n => n.type === 'exit');
+      let best = null;
+      exits.forEach(ex => { const r = aStar(fromSelect.value, ex.id, accessMode); if (r && (!best || r.distance < best.distance)) best = r; });
+      if (best) {
+        lastPath = best.path;
+        drawRoute(best.path); renderSummary(best);
+        toInput.value = 'Nearest Emergency Exit'; selectedTo = best.path[best.path.length - 1];
+        document.querySelectorAll('#floorSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'all'));
+        applyFloorMode('all');
+        flyRoute(best.path);
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => { clearRoute(); lastPath = null; });
+    document.getElementById('replayBtn').addEventListener('click', () => { if (lastPath && !isFlying) flyRoute(lastPath); });
+
+    /* =====================================================================
+       10. 3D DISPLAY CONTROLS (FLOORS, EXPLODE, ROOF, ROTATE)
+    ===================================================================== */
+    let explode = false, showRoof = false, autoRotate = false;
+
+    function applyFloorMode(mode) {
+      FLOORS.forEach(f => floorGroups[f].visible = (mode === 'all' || mode === f));
+      shaft.visible = (mode === 'all');
+    }
+    document.querySelectorAll('#floorSeg button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#floorSeg button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyFloorMode(btn.dataset.mode);
+      });
+    });
+
+    document.getElementById('explodeToggle').addEventListener('click', function () {
+      explode = !explode; this.classList.toggle('on', explode);
+      floorGroups['1'].position.y = explode ? 5.5 : 0;
+      floorGroups['2'].position.y = explode ? 11.0 : 0;
+    });
+    document.getElementById('roofToggle').addEventListener('click', function () {
+      showRoof = !showRoof; this.classList.toggle('on', showRoof); roof.visible = showRoof;
+    });
+    document.getElementById('rotateToggle').addEventListener('click', function () {
+      autoRotate = !autoRotate; this.classList.toggle('on', autoRotate);
+      controls.autoRotate = autoRotate; controls.autoRotateSpeed = 1.2;
+    });
+    document.getElementById('opacitySlider').addEventListener('input', e => {
+      const v = parseFloat(e.target.value);
+      Object.values(wallMaterials).forEach(m => m.opacity = v);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    /* =====================================================================
+       11. RENDER LOOP
+    ===================================================================== */
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!isFlying) controls.update();
+
+      // Pulse glowing tube route
+      routePulseTime += 0.03;
+      routeObjects.forEach(obj => {
+        if (obj.material && obj.material.emissiveIntensity !== undefined) {
+          obj.material.emissiveIntensity = 0.5 + Math.sin(routePulseTime * 3) * 0.25;
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+
+</html>
