@@ -1,29 +1,32 @@
-# Welcome to your Lovable project
+# HavNav
 
-This project was built with [Lovable](https://lovable.dev).
+Indoor hospital navigation, directory, and operations software.
 
-## Build with Lovable
+## Project structure
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- `frontend/`: maintained HavNav React/TanStack Start application
+- `backend/`: SSR wrappers, middleware, and server-side concerns
+- `database/`: repository contracts and mock data adapters
+- `shared/`: domain types, algorithms, and reusable services
+- `legacy/`: original standalone DOM prototype retained for reference
+- `requirements/`: requirements and architecture notes
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+The application currently uses in-memory data behind repository abstractions. The database boundary is ready for a persistent adapter without coupling storage to the frontend.
 
-## Development
+## Development setup
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requirements: Node.js and npm.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
+npm install
 npm run dev
 ```
 
-## Built with
+Useful checks:
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+```bash
+npm run lint
+npm run build
+```
+
+The project remains compatible with Lovable synchronization. Avoid rewriting published Git history.
