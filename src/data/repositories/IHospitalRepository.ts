@@ -1,8 +1,0 @@
-import { Hospital, Department, Facility } from '../../types/domain';
-
-export interface IHospitalRepository {
-  getHospitalInfo(): Promise<Hospital>;
-  getDepartments(): Promise<Department[]>;
-  getDepartmentById(id: string): Promise<Department | null>;
-  getFacilities(floorId?: string): Promise<Facility[]>;
-}
