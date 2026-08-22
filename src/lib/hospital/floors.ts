@@ -57,7 +57,7 @@ export const FLOORS: FloorDef[] = [
     name: "Ground Floor",
     shortName: "GROUND",
     spaces: [
-      top({ id: "main-entrance", name: "Main Entrance", type: "entrance", block: "A", x: 60, w: 140, accessible: true }),
+      top({ id: "main-entrance", name: "Main Entrance", type: "entrance", block: "A", x: 60, w: 140, accessible: true, description: "Main hospital glass entrance & lobby" }),
       top({ id: "reception", name: "Reception", type: "reception", block: "A", x: 210, w: 150, accessible: true }),
       top({ id: "pharmacy", name: "Pharmacy", type: "pharmacy", block: "A", x: 370, w: 130, accessible: true }),
       top({ id: "billing", name: "Billing & Insurance", type: "billing", block: "B", x: 510, w: 120 }),
@@ -74,7 +74,7 @@ export const FLOORS: FloorDef[] = [
         accessible: true,
         rooms: [{ no: "E1" }, { no: "E2" }, { no: "E3" }, { no: "E4" }],
       }),
-      bottom({ id: "ambulance-entrance", name: "Ambulance Entrance", type: "entrance", block: "E", x: 250, w: 120, accessible: true }),
+      bottom({ id: "ambulance-entrance", name: "Ambulance Entrance", type: "entrance", block: "E", x: 250, w: 120, accessible: true, description: "Emergency ambulance drop-off bay" }),
       bottom({ id: "laboratory", name: "Laboratory", type: "lab", block: "A", x: 380, w: 140, rooms: [{ no: "L1" }, { no: "L2" }, { no: "L3" }] }),
       bottom({
         id: "radiology",
@@ -90,6 +90,11 @@ export const FLOORS: FloorDef[] = [
       bottom({ id: "waiting-g", name: "Waiting Area", type: "waiting", block: "B", x: 690, w: 110 }),
       bottom({ id: "toilet-g", name: "Restrooms", type: "toilet", block: "B", x: 810, w: 80, accessible: true }),
       bottom({ id: "exit-g", name: "Emergency Exit G", type: "exit", block: "B", x: 900, w: 70 }),
+      // Outdoor Campus Spaces
+      { id: "car-parking-a", name: "Car Parking Area A", type: "parking", block: "A", x: 450, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Standard visitor and patient parking bay" },
+      { id: "car-parking-b", name: "Car Parking Area B", type: "parking", block: "B", x: 630, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Staff and long-term parking bay" },
+      { id: "accessible-parking", name: "Accessible Parking", type: "accessibleParking", block: "A", x: 260, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Dedicated wheelchair accessible parking spaces" },
+      { id: "drop-off-zone", name: "Main Drop-Off Zone", type: "dropOff", block: "A", x: 60, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Patient drop-off and taxi pickup zone" },
       ...connectors({ ramp: true }),
     ],
   },

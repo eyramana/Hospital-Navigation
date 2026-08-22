@@ -316,33 +316,43 @@ function buildSearchIndex(): SearchItem[] {
   items.push(
     { id: "svc-appt", name: "Appointment Desk", kind: "Service", floorId: "G", block: "A", nodeId: "n-G-reception", subtitle: "Reception", keywords: "appointment booking desk registration" },
     { id: "svc-bill", name: "Insurance & Billing", kind: "Service", floorId: "G", block: "B", nodeId: "n-G-billing", subtitle: "Billing", keywords: "billing insurance payment cash counter" },
-    { id: "svc-amb", name: "Ambulance Services", kind: "Service", floorId: "G", block: "E", nodeId: "n-G-ambulance-entrance", subtitle: "Emergency Block", keywords: "ambulance emergency vehicle entrance" },
   );
   return items;
 }
 
 export const SEARCH_INDEX = buildSearchIndex();
 
+import { LocationResolver } from "./locationResolver";
+
 export function searchHospital(query: string, limit = 12): SearchItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const scored = SEARCH_INDEX.map((item) => {
-    const name = item.name.toLowerCase();
-    const keywords = item.keywords.toLowerCase();
-    let score = 0;
-    if (name === q) score = 100;
-    else if (name.startsWith(q)) score = 80;
-    else if (name.includes(q)) score = 60;
-    else if (keywords.includes(q)) score = 40;
-    else {
-      const parts = q.split(/\s+/).filter(Boolean);
-      if (parts.length && parts.every((p) => keywords.includes(p))) score = 25;
-    }
-    return { item, score };
-  })
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((s) => s.item);
+  const resolved = LocationResolver.resolve(query);
+  if (resolved.candidates.length === 0) {
+    // Fallback to legacy index search
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const scored = SEARCH_INDEX.map((item) => {
+      const name = item.name.toLowerCase();
+      const keywords = item.keywords.toLowerCase();
+      let score = 0;
+      if (name === q) score = 100;
+      else if (name.startsWith(q)) score = 80;
+      else if (name.includes(q)) score = 60;
+      else if (keywords.includes(q)) score = 40;
+      return { item, score };
+    }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+    return scored.slice(0, limit).map((s) => s.item);
+  }
+
+  return resolved.candidates.slice(0, limit).map((loc) => ({
+    id: loc.id,
+    name: loc.name,
+    kind: loc.type === "department" ? "Department" : loc.type === "doctor" ? "Doctor" : loc.type === "facility" ? "Service" : "Location",
+    floorId: loc.floorId,
+    block: loc.block,
+    nodeId: loc.nodeId,
+    subtitle: `${loc.name} · Room ${loc.roomNumber ?? "Main"} (Floor ${loc.floorId})`,
+    keywords: loc.aliases.join(" ") + " " + loc.services.join(" "),
+  }));
 }
 
 export const DEMO_USERS = [

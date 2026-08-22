@@ -1,11 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+<<<<<<< HEAD:src/routes/index.tsx
 import { Building2, Navigation, Users } from "lucide-react";
+=======
+import { Building2, Cuboid, Map, Navigation, Users, Pill, Bath, DoorOpen, HelpCircle } from "lucide-react";
+import { useState } from "react";
+>>>>>>> c05e034 (Add new project files):frontend/src/routes/index.tsx
 import { AppShell } from "@/components/hospinav/AppShell";
 import { FloorMap } from "@/components/hospinav/FloorMap";
 import { FloorSwitcher, MapLegend } from "@/components/hospinav/FloorSwitcher";
 import { NavigationPanel } from "@/components/hospinav/NavigationPanel";
 import { SearchBox } from "@/components/hospinav/SearchBox";
 import { SpaceDetails } from "@/components/hospinav/SpaceDetails";
+import { RouteCompareModal } from "@/components/hospinav/RouteCompareModal";
 import { DEPARTMENTS, HOSPITAL, floorLabel } from "@/lib/hospital/data";
 import { useHospinav } from "@/lib/hospital/store";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +37,12 @@ export const Route = createFileRoute("/")({
 });
 
 function MapPage() {
+<<<<<<< HEAD:src/routes/index.tsx
   const { startNavigation, activeFloorId, navigating, route } = useHospinav();
+=======
+  const { startNavigation, activeFloorId, navigating, route, triggerQuickAction } = useHospinav();
+  const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
+>>>>>>> c05e034 (Add new project files):frontend/src/routes/index.tsx
 
   return (
     <AppShell>
@@ -44,8 +55,8 @@ function MapPage() {
           </Badge>
           <Badge variant="outline">{floorLabel(activeFloorId)}</Badge>
           {navigating && route && (
-            <Badge className="gap-1">
-              <Navigation className="size-3" /> Navigating · {route.minutes} min
+            <Badge className="gap-1 bg-blue-600 text-white">
+              <Navigation className="size-3" /> Navigating · {route.minutes} min ({route.distance}m)
             </Badge>
           )}
         </div>
@@ -53,6 +64,59 @@ function MapPage() {
         <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
           <div className="space-y-3">
             <SearchBox onSelect={(item) => startNavigation(item.nodeId)} />
+            
+            {/* Quick Actions Bar with Campus Outdoor Destinations */}
+            <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700"
+                onClick={() => triggerQuickAction("entrance")}
+              >
+                <DoorOpen className="size-3.5 text-blue-600" /> Main Entrance
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-slate-50 hover:border-slate-300 hover:text-slate-700"
+                onClick={() => triggerQuickAction("parking")}
+              >
+                <Building2 className="size-3.5 text-slate-600" /> Car Parking
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700"
+                onClick={() => triggerQuickAction("accessibleParking")}
+              >
+                <Building2 className="size-3.5 text-indigo-600" /> Accessible Parking
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700"
+                onClick={() => triggerQuickAction("emergency")}
+              >
+                <Pill className="size-3.5 text-rose-600" /> Emergency Bay
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700"
+                onClick={() => triggerQuickAction("pharmacy")}
+              >
+                <Pill className="size-3.5 text-emerald-600" /> Nearest Pharmacy
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700"
+                onClick={() => triggerQuickAction("washroom")}
+              >
+                <Bath className="size-3.5 text-blue-600" /> Nearest Washroom
+              </Button>
+            </div>
+
             <div className="relative">
               <FloorMap className="h-[52vh] w-full lg:h-[68vh]" />
               <FloorSwitcher className="absolute left-3 top-3" />
@@ -62,7 +126,7 @@ function MapPage() {
 
           <div className="space-y-3">
             <NavigationPanel />
-            <div className="rounded-2xl border bg-card p-4">
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <Users className="size-4 text-primary" /> Popular destinations
               </p>
@@ -83,6 +147,8 @@ function MapPage() {
         </div>
       </div>
       <SpaceDetails />
+      <RouteCompareModal />
     </AppShell>
   );
 }
+

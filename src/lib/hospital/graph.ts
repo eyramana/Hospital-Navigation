@@ -306,14 +306,21 @@ function buildSteps(nodes: GraphNode[], edges: GraphEdge[]): RouteStep[] {
   const steps: RouteStep[] = [];
   let straight = 0;
   let lastVec: { x: number; y: number } | null = null;
-  const add = (text: string, icon: string, floorId: string) =>
-    steps.push({ index: steps.length + 1, text, icon, floorId });
+  const add = (
+    text: string,
+    icon: RouteStep["icon"],
+    floorId: string,
+    distMeters?: number,
+  ) => steps.push({ index: steps.length + 1, text, icon, floorId, distanceMeters: distMeters });
 
   const first = nodes[0]!;
   add(`Start at ${first.name} · ${floorName(first.floorId)}`, "start", first.floorId);
 
   const flush = (floorId: string) => {
-    if (straight > 4) add(`Walk straight for ${Math.round(straight * PX_TO_M)} m`, "straight", floorId);
+    if (straight > 2) {
+      const distM = Math.round(straight * PX_TO_M);
+      add(`Walk straight for ${distM} m`, "straight", floorId, distM);
+    }
     straight = 0;
   };
 
@@ -335,7 +342,7 @@ function buildSteps(nodes: GraphNode[], edges: GraphEdge[]): RouteStep[] {
       const cross = lastVec.x * vec.y - lastVec.y * vec.x;
       const dot = lastVec.x * vec.x + lastVec.y * vec.y;
       const angle = Math.atan2(cross, dot) * (180 / Math.PI);
-      if (Math.abs(angle) > 35) {
+      if (Math.abs(angle) > 30) {
         flush(a.floorId);
         add(angle > 0 ? "Turn right" : "Turn left", angle > 0 ? "right" : "left", a.floorId);
       }
@@ -358,19 +365,68 @@ export function computeRoute(
   if (!path) return null;
   const px = path.edges.reduce((sum, e) => sum + e.distance, 0);
   const meters = Math.round(px * PX_TO_M);
-  const verticalCount = path.edges.filter((e) => e.type === "vertical").length;
+  const stairsCount = path.edges.filter((e) => e.stairs).length;
+  const liftCount = path.edges.filter((e) => e.type === "vertical" && !e.stairs).length;
+  const verticalCount = stairsCount + liftCount;
   const minutes = Math.max(1, Math.round(meters / 65 + verticalCount * 0.8));
+  const stepCount = Math.round(meters / 0.75);
+
   const floors: string[] = [];
   for (const n of path.nodes) if (floors[floors.length - 1] !== n.floorId) floors.push(n.floorId);
+  const floorsToChange = Math.max(0, floors.length - 1);
+
   return {
     nodes: path.nodes,
     edges: path.edges,
     distance: meters,
     minutes,
+    stepCount,
+    floorsToChange,
+    stairsCount,
+    liftCount,
     steps: buildSteps(path.nodes, path.edges),
     floors,
     accessible: path.edges.every((e) => !e.stairs && e.accessible),
   };
+}
+
+export function findNearestQuickTarget(
+  startId: string,
+  targetType: QuickActionTarget,
+  options: RouteOptions,
+): { node: GraphNode; route: RouteResult } | null {
+  const candidates = GRAPH.nodes.filter((node) => {
+    if (!node.spaceId) return false;
+    const space = FLOORS.find((f) => f.id === node.floorId)?.spaces.find((s) => s.id === node.spaceId);
+    if (!space) return false;
+    if (targetType === "pharmacy") return space.type === "pharmacy" || space.name.includes("Pharmacy");
+    if (targetType === "washroom") return space.type === "toilet" || space.name.includes("Restrooms");
+    if (targetType === "exit") return space.type === "exit" || space.name.includes("Exit");
+    if (targetType === "helpdesk") return space.name.includes("Help Desk") || space.type === "reception";
+    if (targetType === "entrance") return space.type === "entrance" || space.id === "main-entrance";
+    if (targetType === "parking") return space.type === "parking" || space.id.includes("parking");
+    if (targetType === "accessibleParking") return space.type === "accessibleParking" || space.id === "accessible-parking";
+    if (targetType === "emergency") return space.type === "emergency" || space.id === "emergency-dept";
+    return false;
+  });
+
+  let bestRoute: RouteResult | null = null;
+  let bestNode: GraphNode | null = null;
+
+  for (const candidate of candidates) {
+    const route = computeRoute(startId, candidate.id, options);
+    if (route) {
+      if (!bestRoute || route.distance < bestRoute.distance) {
+        bestRoute = route;
+        bestNode = candidate;
+      }
+    }
+  }
+
+  if (bestNode && bestRoute) {
+    return { node: bestNode, route: bestRoute };
+  }
+  return null;
 }
 
 export function nodeForSpace(floorId: string, spaceId: string) {
@@ -383,3 +439,4 @@ export const statusLabel: Record<Status, string> = {
   maintenance: "Under maintenance",
   restricted: "Restricted",
 };
+

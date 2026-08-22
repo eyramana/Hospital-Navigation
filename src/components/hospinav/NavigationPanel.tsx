@@ -3,39 +3,65 @@ import {
   ArrowUpRight,
   CornerDownLeft,
   CornerDownRight,
+  ArrowUpDown,
   Flag,
   Footprints,
+  GitCompare,
   Loader2,
+  MapPin,
   Pause,
   Play,
   Ruler,
   Timer,
+  Volume2,
+  VolumeX,
   X,
+  Mic,
+  RotateCcw,
+  Globe,
+  Settings,
+  QrCode,
 } from "lucide-react";
+<<<<<<< HEAD:src/components/hospinav/NavigationPanel.tsx
+=======
+import { useEffect, useMemo, useRef, useState } from "react";
+import { QrScannerModal } from "@/components/hospinav/QrScannerModal";
+>>>>>>> c05e034 (Add new project files):frontend/src/components/hospinav/NavigationPanel.tsx
 import { NODES } from "@/lib/hospital/graph";
 import { floorLabel } from "@/lib/hospital/data";
 import { useHospinav } from "@/lib/hospital/store";
-import type { RoutePreference } from "@/lib/hospital/types";
+import type { AppLanguage, RoutePreference, RouteStep } from "@/lib/hospital/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { formatStepSpeech, getTranslation } from "@/lib/hospital/i18n";
 
-const PREFS: { value: RoutePreference; label: string }[] = [
-  { value: "fastest", label: "Fastest route" },
-  { value: "shortest", label: "Shortest distance" },
-  { value: "wheelchair", label: "Wheelchair accessible" },
-  { value: "avoid-stairs", label: "Avoid stairs" },
-  { value: "prefer-lifts", label: "Prefer lifts" },
-  { value: "elder", label: "Elderly friendly" },
-];
-
-const STEP_ICON = {
-  left: CornerDownLeft,
-  right: CornerDownRight,
-  flag: Flag,
-  straight: Footprints,
-} as const;
+function StepIconComponent({ icon }: { icon: RouteStep["icon"] }) {
+  switch (icon) {
+    case "left":
+    case "left-dest":
+      return <CornerDownLeft className="size-4" />;
+    case "right":
+    case "right-dest":
+      return <CornerDownRight className="size-4" />;
+    case "stairs":
+      return <ArrowUpDown className="size-4 text-amber-600" />;
+    case "lift":
+      return <ArrowUpDown className="size-4 text-blue-600" />;
+    case "flag":
+      return <Flag className="size-4 text-emerald-600" />;
+    case "start":
+      return <MapPin className="size-4 text-blue-600" />;
+    case "straight":
+    default:
+      return <Footprints className="size-4 text-slate-600" />;
+  }
+}
 
 export function NavigationPanel({ className }: { className?: string }) {
   const {
@@ -51,10 +77,21 @@ export function NavigationPanel({ className }: { className?: string }) {
     toggleSimulation,
     currentNodeId,
     setActiveFloorId,
+    voiceEnabled,
+    setVoiceEnabled,
+    setCompareOpen,
+    speakText,
+    accessibility,
+    updateAccessibility,
+    isListening,
+    startVoiceInput,
+    stopVoiceInput,
   } = useHospinav();
 
+  const t = getTranslation(accessibility.language);
   const from = NODES.get(currentNodeId);
   const to = destinationId ? NODES.get(destinationId) : null;
+<<<<<<< HEAD:src/components/hospinav/NavigationPanel.tsx
 
   if (!destinationId) {
     return (
@@ -64,42 +101,247 @@ export function NavigationPanel({ className }: { className?: string }) {
           Search above or tap any room on the map to get turn-by-turn indoor directions from{" "}
           <span className="font-medium text-foreground">{from?.name}</span>.
         </p>
+=======
+  const [currentLocationQuery, setCurrentLocationQuery] = useState("");
+  const [currentLocationOpen, setCurrentLocationOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const activeStepRef = useRef<HTMLButtonElement | null>(null);
+
+  const currentLocationResults = useMemo(
+    () => (currentLocationQuery.trim() ? searchHospital(currentLocationQuery, 6) : []),
+    [currentLocationQuery],
+  );
+
+  const selectCurrentLocation = (nodeId: string, floorId: string) => {
+    setCurrentNode(nodeId);
+    setActiveFloorId(floorId);
+    setCurrentLocationQuery("");
+    setCurrentLocationOpen(false);
+  };
+
+  const progressPercent = useMemo(() => {
+    if (!route || route.nodes.length <= 1) return 0;
+    return Math.min(100, Math.round((simIndex / (route.nodes.length - 1)) * 100));
+  }, [route, simIndex]);
+
+  // Auto-scroll active step into view
+  useEffect(() => {
+    if (activeStepRef.current) {
+      activeStepRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [simIndex]);
+
+  const activeStep = route ? route.steps[Math.min(simIndex, route.steps.length - 1)] : null;
+
+  const currentLocationField = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label htmlFor="current-location" className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <Search className="size-3.5 text-primary" /> {t.currentLocation}?
+        </label>
+        <button
+          type="button"
+          onClick={() => setScannerOpen(true)}
+          className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+        >
+          <QrCode className="size-3.5" /> Scan QR
+        </button>
+      </div>
+      <div className="flex gap-2">
+        <input
+          id="current-location"
+          value={currentLocationQuery}
+          placeholder={from?.name ?? "Enter your current location"}
+          onChange={(event) => {
+            setCurrentLocationQuery(event.target.value);
+            setCurrentLocationOpen(true);
+          }}
+          onFocus={() => setCurrentLocationOpen(true)}
+          onBlur={() => setTimeout(() => setCurrentLocationOpen(false), 150)}
+          className="h-10 flex-1 rounded-lg border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="h-10 w-10 shrink-0 border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+          title="Scan Hospital Location QR"
+          onClick={() => setScannerOpen(true)}
+        >
+          <QrCode className="size-4" />
+        </Button>
+      </div>
+      {currentLocationOpen && currentLocationResults.length > 0 && (
+        <div className="relative z-20 mt-1 max-h-48 overflow-auto rounded-lg border bg-popover p-1 shadow-lg">
+          {currentLocationResults.map((item) => (
+            <button
+              key={`${item.id}-${item.nodeId}`}
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => selectCurrentLocation(item.nodeId, item.floorId)}
+              className="block w-full rounded-md px-3 py-2 text-left hover:bg-accent"
+            >
+              <span className="block truncate text-sm font-medium">{item.name}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                {item.subtitle} · {floorLabel(item.floorId)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  if (!destinationId) {
+    return (
+      <div className={cn("rounded-2xl border bg-card p-4 shadow-sm space-y-4", className)}>
+        {/* Language & Accessibility Bar */}
+        <div className="flex items-center justify-between border-b pb-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+            <Globe className="size-4 text-blue-600" /> Language:
+          </div>
+          <div className="flex gap-1">
+            {(["en", "hi", "ta", "te"] as AppLanguage[]).map((lang) => (
+              <Button
+                key={lang}
+                size="sm"
+                variant={accessibility.language === lang ? "default" : "outline"}
+                className="h-7 px-2 text-xs uppercase"
+                onClick={() => updateAccessibility({ language: lang })}
+              >
+                {lang}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium">Where do you want to go?</p>
+          {/* Microphone button for STT */}
+          <Button
+            size="sm"
+            variant={isListening ? "destructive" : "outline"}
+            className="gap-1.5 text-xs"
+            onClick={isListening ? stopVoiceInput : startVoiceInput}
+          >
+            <Mic className={cn("size-3.5", isListening && "animate-pulse")} />
+            {isListening ? t.listening : "Voice Input"}
+          </Button>
+        </div>
+
+        {currentLocationField}
+
+        <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
+              <Accessibility className="size-4 text-blue-600" /> {t.voiceNavTitle}
+            </span>
+            <Checkbox
+              id="voice-nav-check"
+              checked={accessibility.voiceNavigation}
+              onCheckedChange={(c) => updateAccessibility({ voiceNavigation: !!c })}
+            />
+          </div>
+          <p className="text-[11px] text-blue-700">{t.voiceNavDesc}</p>
+        </div>
+>>>>>>> c05e034 (Add new project files):frontend/src/components/hospinav/NavigationPanel.tsx
       </div>
     );
   }
 
   return (
-    <div className={cn("flex flex-col overflow-hidden rounded-2xl border bg-card", className)}>
+    <div className={cn("flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm", className)}>
+      {/* Route Header */}
       <div className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">From {from?.name}</p>
-          <p className="truncate text-base font-semibold">{to?.name}</p>
+          <p className="text-xs text-muted-foreground">{t.currentLocation}: {from?.name}</p>
+          <p className="truncate text-base font-semibold text-slate-900">{to?.name}</p>
           <p className="text-xs text-muted-foreground">
             {to ? `${floorLabel(to.floorId)}${to.block ? ` · Block ${to.block}` : ""}` : ""}
           </p>
         </div>
-        <Button size="icon" variant="ghost" onClick={stopNavigation} aria-label="End navigation">
-          <X className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="ghost"
+            title={voiceEnabled ? "Mute Voice Guidance" : "Enable Voice Guidance"}
+            onClick={() => setVoiceEnabled(!voiceEnabled)}
+            className={voiceEnabled ? "text-blue-600 bg-blue-50" : "text-slate-500"}
+          >
+            {voiceEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+          </Button>
+          <Button size="icon" variant="ghost" onClick={stopNavigation} aria-label="End navigation">
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
 
+      {/* Blind User Voice Navigation Audio Card */}
+      {accessibility.voiceNavigation && activeStep && (
+        <div className="border-b bg-gradient-to-r from-blue-600 to-indigo-600 p-4 text-white space-y-3">
+          <div className="flex items-center justify-between text-xs font-bold text-blue-100">
+            <span className="flex items-center gap-1.5"><Volume2 className="size-4" /> {t.voiceNavTitle}</span>
+            <Badge className="bg-white/20 text-white border-0 text-[10px]">{accessibility.language.toUpperCase()}</Badge>
+          </div>
+          <div>
+            <p className="text-[11px] text-blue-200 uppercase tracking-wider">{t.nextStep}</p>
+            <p className="text-base font-bold leading-snug mt-1">
+              {formatStepSpeech(activeStep.text, accessibility.language)}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="flex-1 gap-1.5 text-xs bg-white text-blue-900 hover:bg-blue-50"
+              onClick={() => speakText(formatStepSpeech(activeStep.text, accessibility.language))}
+            >
+              <Volume2 className="size-3.5 text-blue-600" /> {t.repeatInstruction}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="gap-1.5 text-xs bg-white/20 text-white hover:bg-white/30 border-0"
+              onClick={toggleSimulation}
+            >
+              {simRunning ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+              {simRunning ? t.pauseNav : t.resumeNav}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Controls & Metrics */}
       <div className="space-y-3 border-b p-4">
-        <Select value={preference} onValueChange={(v) => setPreference(v as RoutePreference)}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PREFS.map((p) => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex gap-2">
+          <Select value={preference} onValueChange={(v) => setPreference(v as RoutePreference)}>
+            <SelectTrigger className="flex-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="fastest">{t.fastestRoute}</SelectItem>
+              <SelectItem value="shortest">{t.shortestRoute}</SelectItem>
+              <SelectItem value="wheelchair">{t.wheelchairRoute}</SelectItem>
+              <SelectItem value="avoid-stairs">{t.avoidStairs}</SelectItem>
+              <SelectItem value="prefer-lifts">{t.preferLifts}</SelectItem>
+              <SelectItem value="elder">{t.elderlyFriendly}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1 text-xs"
+            onClick={() => setCompareOpen(true)}
+            title="Compare 2 routes side-by-side"
+          >
+            <GitCompare className="size-3.5 text-blue-600" /> {t.compareRoutes}
+          </Button>
+        </div>
 
         {recalculating && (
-          <div className="flex items-center gap-2 rounded-lg bg-warning/15 px-3 py-2 text-xs text-warning-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> Path blocked — recalculating route…
+          <div className="flex items-center gap-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs text-amber-800">
+            <Loader2 className="size-3.5 animate-spin text-amber-600" /> Path blocked — recalculating route…
           </div>
         )}
 
@@ -111,52 +353,71 @@ export function NavigationPanel({ className }: { className?: string }) {
 
         {route && (
           <>
+            {/* Metric Chips */}
             <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary" className="gap-1">
-                <Timer className="size-3" /> {route.minutes} min
+              <Badge variant="secondary" className="gap-1 bg-slate-100 text-slate-700">
+                <Timer className="size-3 text-blue-600" /> {route.minutes} {t.minutes}
               </Badge>
-              <Badge variant="secondary" className="gap-1">
-                <Ruler className="size-3" /> {route.distance} m
+              <Badge variant="secondary" className="gap-1 bg-slate-100 text-slate-700">
+                <Ruler className="size-3 text-blue-600" /> {route.distance} {t.meters}
               </Badge>
-              <Badge variant="secondary" className="gap-1">
-                <ArrowUpRight className="size-3" /> {route.floors.length} floor
-                {route.floors.length > 1 ? "s" : ""}
+              <Badge variant="secondary" className="gap-1 bg-slate-100 text-slate-700">
+                <Footprints className="size-3 text-blue-600" /> ~{route.stepCount} {t.steps}
+              </Badge>
+              <Badge variant="secondary" className="gap-1 bg-slate-100 text-slate-700">
+                <ArrowUpRight className="size-3 text-blue-600" /> {route.floors.length} {t.floors}
               </Badge>
               {route.accessible && (
-                <Badge className="gap-1 bg-success text-success-foreground">
-                  <Accessibility className="size-3" /> Step-free
+                <Badge className="gap-1 bg-emerald-600 text-white">
+                  <Accessibility className="size-3" /> {t.stepFree}
                 </Badge>
               )}
             </div>
-            <Button className="w-full" onClick={toggleSimulation}>
+
+            {/* Walking Progress Bar */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-slate-500 font-medium">
+                <span>{t.navigating}</span>
+                <span>{progressPercent}%</span>
+              </div>
+              <Progress value={progressPercent} className="h-1.5" />
+            </div>
+
+            <Button className="w-full gap-2" onClick={toggleSimulation}>
               {simRunning ? <Pause className="size-4" /> : <Play className="size-4" />}
-              {simRunning ? "Pause walk simulation" : "Simulate walking"}
+              {simRunning ? t.pauseNav : t.startNav}
             </Button>
           </>
         )}
       </div>
 
+      {/* Step Instructions */}
       {route && (
-        <ol className="max-h-[42vh] overflow-auto p-2">
-          {route.steps.map((s) => {
-            const Icon = STEP_ICON[s.icon as keyof typeof STEP_ICON] ?? Footprints;
-            const active = simIndex > 0 && s.index === Math.min(simIndex, route.steps.length - 1);
+        <ol className="max-h-[38vh] overflow-auto p-2 space-y-1">
+          {route.steps.map((s, idx) => {
+            const active = simIndex > 0 && idx === Math.min(simIndex, route.steps.length - 1);
             return (
               <li key={s.index}>
                 <button
                   type="button"
+                  ref={active ? activeStepRef : null}
                   onClick={() => setActiveFloorId(s.floorId)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-lg p-2.5 text-left hover:bg-accent",
-                    active && "bg-accent",
+                    "flex w-full items-start gap-3 rounded-xl p-2.5 text-left transition-colors hover:bg-slate-100",
+                    active && "bg-blue-50/80 ring-1 ring-blue-300",
                   )}
                 >
-                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                    <Icon className="size-4" />
+                  <span className={cn(
+                    "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full text-slate-700",
+                    active ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"
+                  )}>
+                    <StepIconComponent icon={s.icon} />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm">{s.text}</span>
-                    <span className="block text-[11px] text-muted-foreground">
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-xs font-semibold", active ? "text-blue-900" : "text-slate-800")}>
+                      {formatStepSpeech(s.text, accessibility.language)}
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
                       {floorLabel(s.floorId)}
                     </span>
                   </span>
@@ -166,6 +427,11 @@ export function NavigationPanel({ className }: { className?: string }) {
           })}
         </ol>
       )}
+
+      {/* Real-time QR Scanner Modal */}
+      <QrScannerModal open={scannerOpen} onOpenChange={setScannerOpen} />
     </div>
   );
 }
+
+

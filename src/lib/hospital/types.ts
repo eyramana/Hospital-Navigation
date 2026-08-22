@@ -17,6 +17,8 @@ export type SpaceType =
   | "cafeteria"
   | "billing"
   | "parking"
+  | "accessibleParking"
+  | "dropOff"
   | "exit"
   | "aed"
   | "firstaid"
@@ -63,7 +65,11 @@ export type NodeType =
   | "ramp"
   | "entrance"
   | "exit"
-  | "facility";
+  | "facility"
+  | "parking"
+  | "accessibleParking"
+  | "dropOff"
+  | "outdoorPath";
 
 export interface GraphNode {
   id: string;
@@ -153,8 +159,9 @@ export type RoutePreference =
 export interface RouteStep {
   index: number;
   text: string;
-  icon: string;
+  icon: "start" | "straight" | "left" | "right" | "stairs" | "lift" | "flag" | "left-dest" | "right-dest";
   floorId: string;
+  distanceMeters?: number;
 }
 
 export interface RouteResult {
@@ -162,6 +169,10 @@ export interface RouteResult {
   edges: GraphEdge[];
   distance: number;
   minutes: number;
+  stepCount: number;
+  floorsToChange: number;
+  stairsCount: number;
+  liftCount: number;
   steps: RouteStep[];
   floors: string[];
   accessible: boolean;
@@ -174,3 +185,35 @@ export interface AppUser {
   name: string;
   role: Role;
 }
+
+export interface MapLayerToggles {
+  departments: boolean;
+  facilities: boolean;
+  emergency: boolean;
+  services: boolean;
+  corridorNodes: boolean;
+}
+
+export type QuickActionTarget =
+  | "pharmacy"
+  | "washroom"
+  | "exit"
+  | "helpdesk"
+  | "entrance"
+  | "parking"
+  | "emergency"
+  | "accessibleParking";
+
+export type AppLanguage = "en" | "hi" | "ta" | "te";
+
+export interface AccessibilitySettings {
+  voiceNavigation: boolean;
+  avoidStairs: boolean;
+  wheelchairAccessible: boolean;
+  highContrast: boolean;
+  largeText: boolean;
+  audioInstructions: boolean;
+  language: AppLanguage;
+}
+
+

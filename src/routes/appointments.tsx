@@ -1,9 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, Navigation } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/hospinav/AppShell";
+import { AccessDeniedPage } from "@/components/hospinav/AccessDeniedPage";
 import { DEPARTMENTS, DOCTORS, floorLabel } from "@/lib/hospital/data";
 import { NODES } from "@/lib/hospital/graph";
 import { useHospinav } from "@/lib/hospital/store";
+import { hasPermission } from "@/lib/hospital/permissions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -29,7 +31,18 @@ export const Route = createFileRoute("/appointments")({
 function AppointmentsPage() {
   const { user, appointments, startNavigation } = useHospinav();
   const navigate = useNavigate();
+
+  if (user && !hasPermission(user.role, "view_my_visits")) {
+    return (
+      <AccessDeniedPage
+        title="Visits Access Restricted"
+        message="My Visits is for patient appointment history only. Doctor schedules can be viewed under the Doctors Directory."
+      />
+    );
+  }
+
   const mine = user ? appointments.filter((a) => a.patientEmail === user.email) : [];
+
 
   return (
     <AppShell>

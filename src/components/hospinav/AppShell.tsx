@@ -9,30 +9,33 @@ import {
   Siren,
   Stethoscope,
   UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { HOSPITAL } from "@/lib/hospital/data";
 import { useHospinav } from "@/lib/hospital/store";
+import { hasPermission, type Permission } from "@/lib/hospital/permissions";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-const NAV = [
-  { to: "/", label: "Map", icon: MapIcon },
-  { to: "/directory", label: "Directory", icon: Building2 },
-  { to: "/doctors", label: "Doctors", icon: Stethoscope },
-  { to: "/appointments", label: "Visits", icon: CalendarDays },
-  { to: "/scan", label: "Scan", icon: QrCode },
-  { to: "/assistant", label: "Assistant", icon: MessageSquareText },
-  { to: "/admin", label: "Admin", icon: LayoutDashboard },
-] as const;
-
-const MOBILE_NAV = NAV.filter((n) =>
-  ["/", "/directory", "/doctors", "/scan", "/assistant"].includes(n.to),
-);
+const NAV_ITEMS: { to: string; label: string; icon: any; permission: Permission }[] = [
+  { to: "/", label: "Map", icon: MapIcon, permission: "view_map" },
+  { to: "/directory", label: "Directory", icon: Building2, permission: "view_directory" },
+  { to: "/doctors", label: "Doctors", icon: Stethoscope, permission: "view_doctors" },
+  { to: "/appointments", label: "Visits", icon: CalendarDays, permission: "view_my_visits" },
+  { to: "/scan", label: "Scan", icon: QrCode, permission: "access_scan" },
+  { to: "/assistant", label: "Assistant", icon: MessageSquareText, permission: "access_assistant" },
+  { to: "/admin", label: "Admin", icon: LayoutDashboard, permission: "access_admin" },
+];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useHospinav();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const visibleNav = NAV_ITEMS.filter((item) => hasPermission(user?.role, item.permission));
+  const mobileNav = visibleNav.filter((n) =>
+    ["/", "/directory", "/doctors", "/scan", "/assistant"].includes(n.to),
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -54,12 +57,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex">
-            {NAV.map((n) => (
+            {visibleNav.map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+                  "rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground flex items-center gap-1.5",
                   pathname === n.to && "bg-accent font-medium text-accent-foreground",
                 )}
               >
@@ -91,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-md items-stretch justify-between px-2 py-1.5">
-          {MOBILE_NAV.map((n) => {
+          {mobileNav.map((n) => {
             const active = pathname === n.to;
             return (
               <Link

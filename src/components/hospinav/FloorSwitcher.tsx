@@ -7,7 +7,7 @@ export function FloorSwitcher({ className }: { className?: string }) {
   const onRoute = new Set(route?.floors ?? []);
 
   return (
-    <div className={cn("flex flex-col gap-1 rounded-xl border bg-card p-1", className)}>
+    <div className={cn("flex flex-col gap-1 rounded-xl border bg-card/95 p-1 shadow-md backdrop-blur z-30", className)}>
       {[...FLOORS].reverse().map((f) => (
         <button
           key={f.id}
