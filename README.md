@@ -29,4 +29,5 @@ npm run lint
 npm run build
 ```
 
-The project remains compatible with Lovable synchronization. Avoid rewriting published Git history.
+
+
