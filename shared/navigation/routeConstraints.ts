@@ -28,9 +28,9 @@ export class RouteConstraintEvaluator {
   public static calculateEdgeWeight(edge: NavEdge, options?: RouteOptions): number {
     let baseCost = edge.distance * (edge.costMultiplier || 1.0);
 
-    // Apply soft penalties for stairs if stairs are allowed but not preferred
+    // In hospital navigation, elevators/lifts are standard; apply realistic stair effort penalty
     if (edge.hasStairs && !options?.avoidStairs) {
-      baseCost *= 1.8; // Stair effort penalty
+      baseCost *= 3.5; // Hospital stair effort penalty
     }
 
     // Prefer ramps / lifts when available
