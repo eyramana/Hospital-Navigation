@@ -163,10 +163,11 @@ function buildGraph() {
       { id: `${floor.id}-RS`, name: `South bypass corridor · ${floor.name}`, floorId: floor.id },
     );
 
-    // 5. Indoor Spaces & Doorways: Route strictly through actual open door positions into corridors
+    // 5. Indoor Spaces & Doorways: Route through corridor-side entry points to avoid
+    //    path lines crossing wall faces. The space node is placed AT the corridor
+    //    entry (not at the wall face), so drawn edges never visually penetrate walls.
     for (const space of floor.spaces) {
       const cx = space.x + space.w / 2;
-      const doorY = space.door === "bottom" ? space.y + space.h : space.y;
       const type: GraphNode["type"] =
         space.type === "lift"
           ? "lift"
@@ -182,80 +183,51 @@ function buildGraph() {
                     ? "department"
                     : "facility";
 
+      const isOutdoor = ["drop-off-zone", "accessible-parking", "car-parking-a", "car-parking-b"].includes(space.id);
+
+      // Determine which corridor this space connects to, and place the node
+      // DIRECTLY IN THE CORRIDOR (not at the wall face) so path lines stay wall-safe.
+      let nodeY: number;
+      let connectSpine: GraphNode[];
+      if (isOutdoor) {
+        // Outdoor spaces: place at actual door position
+        nodeY = space.door === "bottom" ? space.y + space.h : space.y;
+        connectSpine = [];
+      } else if (space.y < 200) {
+        // North wing rooms: node sits in North corridor at yNorth
+        nodeY = yNorth;
+        connectSpine = spineNorth;
+      } else if (space.y > 400) {
+        // South wing rooms: node sits in South corridor at ySouth
+        nodeY = ySouth;
+        connectSpine = spine;
+      } else {
+        // Central band (lifts, stairs, AED, etc.): node sits in South corridor at ySouth
+        nodeY = ySouth;
+        connectSpine = spine;
+      }
+
       const node = push({
         id: `n-${floor.id}-${space.id}`,
         name: space.name,
         x: cx,
-        y: doorY,
+        y: nodeY,
         type,
         spaceId: space.id,
         block: space.block,
         ...f,
       });
 
-      const isOutdoor = ["drop-off-zone", "accessible-parking", "car-parking-a", "car-parking-b"].includes(space.id);
       if (!isOutdoor) {
-        // Connect through doorway into the appropriate corridor without cutting through any walls
-        if (space.y < 200) {
-          // North wing space: door opens south into North Corridor at yNorth (222)
-          const doorEntry = push({
-            id: `c-door-${floor.id}-${space.id}`,
-            name: `${space.name} doorway approach`,
-            x: cx,
-            y: yNorth,
-            type: "corridor",
-            ...f,
-          });
-          link(node, doorEntry, { type: "door" });
-          link(doorEntry, node, { type: "door" });
-
-          // Link door entry directly to the closest North spine node(s)
-          let nearest = spineNorth[0]!;
-          for (const s of spineNorth) {
-            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
-          }
-          link(doorEntry, nearest, { type: "corridor" });
-          link(nearest, doorEntry, { type: "corridor" });
-        } else if (space.y > 400) {
-          // South wing space: door opens north into South Corridor at ySouth (378)
-          const doorEntry = push({
-            id: `c-door-${floor.id}-${space.id}`,
-            name: `${space.name} doorway approach`,
-            x: cx,
-            y: ySouth,
-            type: "corridor",
-            ...f,
-          });
-          link(node, doorEntry, { type: "door" });
-          link(doorEntry, node, { type: "door" });
-
-          // Link door entry directly to the closest South spine node(s)
-          let nearest = spine[0]!;
-          for (const s of spine) {
-            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
-          }
-          link(doorEntry, nearest, { type: "corridor" });
-          link(nearest, doorEntry, { type: "corridor" });
-        } else {
-          // Central core space (Lifts, Stairs, AED, First Aid, Ramp):
-          // Door opens into South Corridor at ySouth (378)
-          const doorEntry = push({
-            id: `c-door-${floor.id}-${space.id}`,
-            name: `${space.name} entrance approach`,
-            x: cx,
-            y: ySouth,
-            type: "corridor",
-            ...f,
-          });
-          link(node, doorEntry, { type: "door" });
-          link(doorEntry, node, { type: "door" });
-
-          let nearest = spine[0]!;
-          for (const s of spine) {
-            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
-          }
-          link(doorEntry, nearest, { type: "corridor" });
-          link(nearest, doorEntry, { type: "corridor" });
+        // Link this node to the nearest spine node on the same corridor
+        let nearest = connectSpine[0]!;
+        for (const s of connectSpine) {
+          if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
+        }
+        // Only add the link if node isn't already the spine node itself
+        if (nearest && nearest.id !== node.id) {
+          link(node, nearest, { type: "door" });
+          link(nearest, node, { type: "door" });
         }
       }
 
