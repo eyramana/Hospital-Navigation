@@ -43,13 +43,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-3 sm:px-5">
           <Link to="/" className="flex items-center gap-2">
             <span
-              className="grid size-8 place-items-center rounded-lg text-primary-foreground"
-              style={{ backgroundImage: "var(--gradient-primary)" }}
+              className="grid size-8 place-items-center rounded-lg bg-blue-600 text-white shadow-xs"
             >
               <MapIcon className="size-4" />
             </span>
             <span className="leading-tight">
-              <span className="block text-sm font-semibold tracking-tight">HavNav</span>
+              <span className="block text-sm font-extrabold tracking-tight text-[#16324F]">HAV NAV</span>
               <span className="hidden text-[10px] text-muted-foreground sm:block">
                 {HOSPITAL.name}
               </span>

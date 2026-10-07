@@ -3,15 +3,25 @@ import type { FloorDef, SpaceDef } from "./types";
 export const CANVAS = { w: 1000, h: 600 };
 export const PX_TO_M = 0.12;
 
-/** Corridor spine geometry shared by every floor */
-export const CORRIDOR = { y: 330, x1: 60, x2: 950, band: { y: 310, h: 40 } };
+/** Corridor spine geometry shared by every floor: Spacious 3.6m dual corridors with central service core */
+export const CORRIDOR = {
+  y: 378,
+  x1: 60,
+  x2: 950,
+  band: { y: 340, h: 75 },
+  north: { y: 222, band: { y: 185, h: 75 } },
+  south: { y: 378, band: { y: 340, h: 75 } },
+};
+export const CORRIDOR_NORTH = CORRIDOR.north;
+export const CORRIDOR_SOUTH = CORRIDOR.south;
 export const CORRIDOR_XS = [90, 190, 290, 390, 490, 590, 690, 790, 890];
 
 type Partial_ = Omit<SpaceDef, "door" | "y" | "h">;
 
-const top = (s: Partial_): SpaceDef => ({ ...s, y: 70, h: 160, door: "bottom" });
-const bottom = (s: Partial_): SpaceDef => ({ ...s, y: 370, h: 180, door: "top" });
-const band = (s: Partial_): SpaceDef => ({ ...s, y: 248, h: 58, door: "bottom" });
+// Generous spacing: 3.6m wide North and South corridors (75px) eliminate cramped wall pinching
+const top = (s: Partial_): SpaceDef => ({ ...s, y: 50, h: 135, door: "bottom" });
+const bottom = (s: Partial_): SpaceDef => ({ ...s, y: 415, h: 150, door: "top" });
+const band = (s: Partial_): SpaceDef => ({ ...s, y: 260, h: 80, door: "bottom" });
 
 const rooms = (prefix: string, from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => ({ no: `${prefix}${from + i}` }));
@@ -30,22 +40,22 @@ const connectors = (levels: { ramp?: boolean } = {}): SpaceDef[] => {
       accessible: true,
       description: "Accessible passenger lift",
     }),
-    band({ id: "aed-1", name: "AED Point", type: "aed", block: "A", x: 430, w: 60 }),
+    band({ id: "aed-1", name: "AED Point", type: "aed", block: "A", x: 450, w: 60 }),
     band({
       id: "lift-b",
       name: "Lift B",
       type: "lift",
       block: "B",
-      x: 600,
+      x: 580,
       w: 80,
       accessible: true,
       description: "Accessible service + passenger lift",
     }),
-    band({ id: "stairs-2", name: "Stairs 2", type: "stairs", block: "B", x: 760, w: 70 }),
-    band({ id: "firstaid-1", name: "First Aid Point", type: "firstaid", block: "B", x: 860, w: 90 }),
+    band({ id: "stairs-2", name: "Stairs 2", type: "stairs", block: "B", x: 740, w: 70 }),
+    band({ id: "firstaid-1", name: "First Aid Point", type: "firstaid", block: "B", x: 860, w: 80 }),
   ];
   if (levels.ramp) {
-    list.splice(2, 0, band({ id: "ramp-1", name: "Accessible Ramp", type: "ramp", block: "A", x: 345, w: 70, accessible: true }));
+    list.splice(2, 0, band({ id: "ramp-1", name: "Accessible Ramp", type: "ramp", block: "A", x: 360, w: 60, accessible: true }));
   }
   return list;
 };
@@ -54,8 +64,8 @@ export const FLOORS: FloorDef[] = [
   {
     id: "G",
     level: 0,
-    name: "Ground Floor",
-    shortName: "GROUND",
+    name: "G — Emergency & Diagnostics",
+    shortName: "G",
     spaces: [
       top({ id: "main-entrance", name: "Main Entrance", type: "entrance", block: "A", x: 60, w: 140, accessible: true, description: "Main hospital glass entrance & lobby" }),
       top({ id: "reception", name: "Reception", type: "reception", block: "A", x: 210, w: 150, accessible: true }),
@@ -90,19 +100,19 @@ export const FLOORS: FloorDef[] = [
       bottom({ id: "waiting-g", name: "Waiting Area", type: "waiting", block: "B", x: 690, w: 110 }),
       bottom({ id: "toilet-g", name: "Restrooms", type: "toilet", block: "B", x: 810, w: 80, accessible: true }),
       bottom({ id: "exit-g", name: "Emergency Exit G", type: "exit", block: "B", x: 900, w: 70 }),
-      // Outdoor Campus Spaces
-      { id: "car-parking-a", name: "Car Parking Area A", type: "parking", block: "A", x: 450, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Standard visitor and patient parking bay" },
-      { id: "car-parking-b", name: "Car Parking Area B", type: "parking", block: "B", x: 630, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Staff and long-term parking bay" },
-      { id: "accessible-parking", name: "Accessible Parking", type: "accessibleParking", block: "A", x: 260, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Dedicated wheelchair accessible parking spaces" },
-      { id: "drop-off-zone", name: "Main Drop-Off Zone", type: "dropOff", block: "A", x: 60, y: 560, w: 160, h: 35, door: "top", accessible: true, description: "Patient drop-off and taxi pickup zone" },
+      // Outdoor Campus Spaces (North front entrance approach)
+      { id: "drop-off-zone", name: "Main Drop-Off Zone", type: "dropOff", block: "A", x: 60, y: 15, w: 140, h: 35, door: "bottom", accessible: true, description: "Patient drop-off and taxi pickup zone under HAV NAV canopy" },
+      { id: "accessible-parking", name: "Accessible Parking", type: "accessibleParking", block: "A", x: 220, y: 15, w: 140, h: 35, door: "bottom", accessible: true, description: "Dedicated wheelchair accessible parking spaces" },
+      { id: "car-parking-a", name: "Car Parking Area A", type: "parking", block: "A", x: 380, y: 15, w: 160, h: 35, door: "bottom", accessible: true, description: "Standard visitor and patient parking bay" },
+      { id: "car-parking-b", name: "Car Parking Area B", type: "parking", block: "B", x: 560, y: 15, w: 160, h: 35, door: "bottom", accessible: true, description: "Staff and long-term parking bay" },
       ...connectors({ ramp: true }),
     ],
   },
   {
     id: "F1",
     level: 1,
-    name: "Floor 1",
-    shortName: "FLOOR 1",
+    name: "L1 — Consultation & Outpatient",
+    shortName: "L1",
     spaces: [
       top({
         id: "orthopedics",
@@ -152,8 +162,8 @@ export const FLOORS: FloorDef[] = [
   {
     id: "F2",
     level: 2,
-    name: "Floor 2",
-    shortName: "FLOOR 2",
+    name: "L2 — Surgery & Intensive Care",
+    shortName: "L2",
     spaces: [
       top({
         id: "cardiology",
@@ -193,8 +203,8 @@ export const FLOORS: FloorDef[] = [
   {
     id: "F3",
     level: 3,
-    name: "Floor 3",
-    shortName: "FLOOR 3",
+    name: "L3 — Patient Rooms & Recovery",
+    shortName: "L3",
     spaces: [
       top({
         id: "operation-theatre",
@@ -252,4 +262,10 @@ export const FLOORS: FloorDef[] = [
   },
 ];
 
-export const floorById = (id: string) => FLOORS.find((f) => f.id === id)!;
+export const floorById = (id: string) => {
+  const normalized = id.replace(/^L/, "F");
+  return (
+    FLOORS.find((f) => f.id === id || f.id === normalized || f.shortName === id) ??
+    FLOORS[0]!
+  );
+};

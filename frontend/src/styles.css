@@ -145,49 +145,49 @@
 
 /* ---------------- Hospinav design system ---------------- */
 :root {
-  --radius: 0.875rem;
-  --background: oklch(0.985 0.006 210);
-  --foreground: oklch(0.22 0.03 235);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.03 235);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.03 235);
-  --primary: oklch(0.55 0.11 205);
-  --primary-foreground: oklch(0.99 0.005 200);
-  --secondary: oklch(0.95 0.02 210);
-  --secondary-foreground: oklch(0.3 0.04 230);
-  --muted: oklch(0.955 0.012 220);
-  --muted-foreground: oklch(0.52 0.03 232);
-  --accent: oklch(0.93 0.045 195);
-  --accent-foreground: oklch(0.3 0.06 220);
-  --destructive: oklch(0.58 0.21 22);
-  --destructive-foreground: oklch(0.99 0.005 200);
-  --border: oklch(0.9 0.015 220);
-  --input: oklch(0.9 0.015 220);
-  --ring: oklch(0.55 0.11 205);
+  --radius: 0.75rem;
+  --background: #F4F8FC;
+  --foreground: #16324F;
+  --card: #FFFFFF;
+  --card-foreground: #16324F;
+  --popover: #FFFFFF;
+  --popover-foreground: #16324F;
+  --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
+  --secondary: #DBEAFE;
+  --secondary-foreground: #16324F;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #DBEAFE;
+  --accent-foreground: #16324F;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #2563EB;
 
-  --success: oklch(0.63 0.14 155);
-  --success-foreground: oklch(0.99 0.005 200);
-  --warning: oklch(0.76 0.15 78);
-  --warning-foreground: oklch(0.25 0.05 60);
-  --emergency: oklch(0.58 0.21 22);
-  --route: oklch(0.6 0.16 245);
-  --route-glow: oklch(0.72 0.14 245);
-  --walker: oklch(0.62 0.18 145);
+  --success: #10B981;
+  --success-foreground: #FFFFFF;
+  --warning: #F59E0B;
+  --warning-foreground: #16324F;
+  --emergency: #DC2626;
+  --route: #2563EB;
+  --route-glow: #60A5FA;
+  --walker: #2563EB;
 
-  --map-bg: oklch(0.965 0.012 215);
-  --map-grid: oklch(0.92 0.015 215);
-  --map-wall: oklch(0.42 0.04 230);
-  --map-space: oklch(0.995 0.003 210);
-  --map-dept: oklch(0.93 0.05 200);
-  --map-facility: oklch(0.94 0.03 250);
-  --map-vertical: oklch(0.9 0.09 90);
-  --map-emergency: oklch(0.92 0.08 25);
-  --map-room: oklch(0.98 0.008 215);
-  --map-corridor: oklch(0.99 0.004 215);
+  --map-bg: #F4F8FC;
+  --map-grid: #E2E8F0;
+  --map-wall: #1E3A8A;
+  --map-space: #FFFFFF;
+  --map-dept: #DBEAFE;
+  --map-facility: #EFF6FF;
+  --map-vertical: #BFDBFE;
+  --map-emergency: #FEE2E2;
+  --map-room: #FFFFFF;
+  --map-corridor: #F8FAFC;
 
-  --gradient-primary: linear-gradient(135deg, oklch(0.55 0.11 205), oklch(0.65 0.13 175));
-  --shadow-panel: 0 18px 40px -24px oklch(0.4 0.06 230 / 0.55);
+  --gradient-primary: linear-gradient(135deg, #2563EB, #1D4ED8);
+  --shadow-panel: 0 10px 30px -10px rgba(37, 99, 235, 0.12);
 }
 
 .dark {

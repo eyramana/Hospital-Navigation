@@ -164,14 +164,17 @@ export class AStarEngine {
     // Estimate time: average walking speed 1.2 m/s = 72 m/min + 1 min per floor transition
     const transitions: FloorTransition[] = [];
     for (let i = 1; i < pathNodes.length; i++) {
-      if (pathNodes[i].floor !== pathNodes[i - 1].floor) {
+      const prev = pathNodes[i - 1];
+      const curr = pathNodes[i];
+      if (!prev || !curr) continue;
+      if (curr.floor !== prev.floor) {
         const edge = pathEdges[i - 1];
         transitions.push({
-          fromFloor: pathNodes[i - 1].floor,
-          toFloor: pathNodes[i].floor,
-          nodeId: pathNodes[i].id,
-          nodeName: pathNodes[i].name,
-          type: edge.hasLift ? 'lift' : (edge.hasStairs ? 'stairs' : 'ramp')
+          fromFloor: prev.floor,
+          toFloor: curr.floor,
+          nodeId: curr.id,
+          nodeName: curr.name,
+          type: edge?.hasLift ? 'lift' : (edge?.hasStairs ? 'stairs' : 'ramp')
         });
       }
     }
@@ -182,6 +185,7 @@ export class AStarEngine {
     const steps: RoutePathStep[] = [];
     for (let i = 0; i < pathNodes.length; i++) {
       const node = pathNodes[i];
+      if (!node) continue;
       const nextNode = i < pathNodes.length - 1 ? pathNodes[i + 1] : null;
       const edgeToNext = i < pathEdges.length ? pathEdges[i] : null;
 
@@ -208,7 +212,7 @@ export class AStarEngine {
         floor: node.floor,
         distanceToNext: edgeToNext ? edgeToNext.distance : 0,
         isFloorTransition,
-        transitionType
+        ...(transitionType ? { transitionType } : {})
       });
     }
 

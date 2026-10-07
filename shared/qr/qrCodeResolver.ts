@@ -1,4 +1,4 @@
-import { IMapRepository } from '../data/repositories/IMapRepository';
+import { IMapRepository } from '../../database/data/repositories/IMapRepository';
 import { QRResolveResult } from '../types/qr';
 
 export class QRCodeResolver {
@@ -18,7 +18,7 @@ export class QRCodeResolver {
     // Format: HOSPINAV:LOC:{NODE_ID}:{FLOOR}
     if (text.startsWith('HOSPINAV:LOC:')) {
       const parts = text.split(':');
-      if (parts.length >= 3) {
+      if (parts.length >= 3 && parts[2]) {
         nodeId = parts[2];
       }
     }

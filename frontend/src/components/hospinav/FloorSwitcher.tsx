@@ -21,9 +21,9 @@ export function FloorSwitcher({ className }: { className?: string }) {
           )}
           title={f.name}
         >
-          {f.level === 0 ? "G" : `F${f.level}`}
+          {f.level === 0 ? "G" : `L${f.level}`}
           {onRoute.has(f.id) && activeFloorId !== f.id && (
-            <span className="absolute right-1 top-1 size-1.5 rounded-full bg-route" />
+            <span className="absolute right-1 top-1 size-1.5 rounded-full bg-blue-500 animate-pulse" />
           )}
         </button>
       ))}

@@ -314,36 +314,46 @@ export function getTranslation(lang: AppLanguage): Translations {
 }
 
 export function formatStepSpeech(text: string, lang: AppLanguage): string {
+  if (!text) return "";
   if (lang === "en") return text;
-  
+
   let translated = text;
+
+  // Extract common numbers and names
+  const distMatch = text.match(/walk straight for\s+(\d+)\s*m/i);
+  const distM = distMatch ? distMatch[1] : null;
+
+  const liftMatch = text.match(/take (lift\s*[a-z0-9]+) to (.*)/i);
+  const stairsMatch = text.match(/take (stairs\s*[a-z0-9]+) to (.*)/i);
+  const arriveMatch = text.match(/arrive at\s+(.*?)(?:\s*·\s*(.*))?$/i);
+  const startMatch = text.match(/start at\s+(.*?)(?:\s*·\s*(.*))?$/i);
+
   if (lang === "hi") {
-    translated = translated
-      .replace(/Walk straight for (\d+)\s*m/i, "$1 मीटर सीधे चलें")
-      .replace(/Turn left/i, "बाएं मुड़ें")
-      .replace(/Turn right/i, "दाएं मुड़ें")
-      .replace(/Take (Lift [A-Z0-9]+) to (.*)/i, "$1 से $2 पर जाएं")
-      .replace(/Take (Stairs [0-9]+) to (.*)/i, "$1 से $2 पर जाएं")
-      .replace(/Take (.*) to (.*)/i, "$1 से $2 पर जाएं")
-      .replace(/Arrive at (.*)/i, "आप अपनी मंजिल $1 पर पहुँच गए हैं");
+    if (distM) return `${distM} मीटर सीधे चलें`;
+    if (/turn left/i.test(text)) return "बाएं मुड़ें";
+    if (/turn right/i.test(text)) return "दाएं मुड़ें";
+    if (liftMatch) return `${liftMatch[1]} से ${liftMatch[2]} पर जाएं`;
+    if (stairsMatch) return `${stairsMatch[1]} से ${stairsMatch[2]} पर जाएं`;
+    if (arriveMatch) return `आप ${arriveMatch[1]} पर पहुँच गए हैं`;
+    if (startMatch) return `${startMatch[1]} से शुरू करें`;
   } else if (lang === "ta") {
-    translated = translated
-      .replace(/Walk straight for (\d+)\s*m/i, "$1 மீட்டர் நேராக செல்லுங்கள்")
-      .replace(/Turn left/i, "இடதுபுறம் திரும்புங்கள்")
-      .replace(/Turn right/i, "வலதுபுறம் திரும்புங்கள்")
-      .replace(/Take (Lift [A-Z0-9]+) to (.*)/i, "$1 பயன்படுத்தி $2க்கு செல்லுங்கள்")
-      .replace(/Take (Stairs [0-9]+) to (.*)/i, "$1 பயன்படுத்தி $2க்கு செல்லுங்கள்")
-      .replace(/Take (.*) to (.*)/i, "$1 மூலம் $2க்கு செல்லுங்கள்")
-      .replace(/Arrive at (.*)/i, "நீங்கள் $1 ஐ அடைந்துவிட்டீர்கள்");
+    if (distM) return `${distM} மீட்டர் நேராக செல்லுங்கள்`;
+    if (/turn left/i.test(text)) return "இடதுபுறம் திரும்புங்கள்";
+    if (/turn right/i.test(text)) return "வலதுபுறம் திரும்புங்கள்";
+    if (liftMatch) return `${liftMatch[1]} பயன்படுத்தி ${liftMatch[2]}க்கு செல்லுங்கள்`;
+    if (stairsMatch) return `${stairsMatch[1]} பயன்படுத்தி ${stairsMatch[2]}க்கு செல்லுங்கள்`;
+    if (arriveMatch) return `நீங்கள் ${arriveMatch[1]} ஐ அடைந்துவிட்டீர்கள்`;
+    if (startMatch) return `${startMatch[1]} இருந்து தொடங்குங்கள்`;
   } else if (lang === "te") {
-    translated = translated
-      .replace(/Walk straight for (\d+)\s*m/i, "$1 మీటర్లు నేరుగా వెళ్లండి")
-      .replace(/Turn left/i, "ఎడమవైపుకు తిరగండి")
-      .replace(/Turn right/i, "కుడివైపుకు తిరగండి")
-      .replace(/Take (Lift [A-Z0-9]+) to (.*)/i, "$1 ద్వారా $2కి వెళ్లండి")
-      .replace(/Take (Stairs [0-9]+) to (.*)/i, "$1 ద్వారా $2కి వెళ్లండి")
-      .replace(/Take (.*) to (.*)/i, "$1 ద్వారా $2కి వెళ్లండి")
-      .replace(/Arrive at (.*)/i, "మీరు మీ గమ్యస్థానమైన $1కి చేరుకున్నారు");
+    if (distM) return `${distM} మీటర్లు నేరుగా వెళ్లండి`;
+    if (/turn left/i.test(text)) return "ఎడమవైపుకు తిరగండి";
+    if (/turn right/i.test(text)) return "కుడివైపుకు తిరగండి";
+    if (liftMatch) return `${liftMatch[1]} ద్వారా ${liftMatch[2]}కి వెళ్లండి`;
+    if (stairsMatch) return `${stairsMatch[1]} ద్వారా ${stairsMatch[2]}కి వెళ్లండి`;
+    if (arriveMatch) return `మీరు ${arriveMatch[1]}కి చేరుకున్నారు`;
+    if (startMatch) return `${startMatch[1]} నుండి ప్రారంభించండి`;
   }
+
   return translated;
 }
+

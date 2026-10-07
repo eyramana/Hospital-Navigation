@@ -1,6 +1,7 @@
 import type { AppLanguage, QuickActionTarget, RoutePreference } from "./types";
 import { searchHospital } from "./data";
 import { LocationResolver } from "./locationResolver";
+import { SpeechManager, LANGUAGE_CONFIG, SpeechPriority } from "./speechManager";
 
 const LANG_BCP47: Record<AppLanguage, string> = {
   en: "en-IN",
@@ -11,6 +12,7 @@ const LANG_BCP47: Record<AppLanguage, string> = {
 
 /** Multilingual Spoken Alias Resolution Map */
 const MULTILINGUAL_ALIASES: Record<string, string> = {
+
   // English aliases
   cardio: "Cardiology",
   cardiology: "Cardiology",
@@ -102,83 +104,47 @@ const MULTILINGUAL_ALIASES: Record<string, string> = {
 };
 
 export class VoiceService {
-  private static synth: SpeechSynthesis | null = typeof window !== "undefined" ? window.speechSynthesis : null;
-  private static activeUtterance: SpeechSynthesisUtterance | null = null;
   private static recognition: any = null;
 
   public static speak(
     text: string,
     lang: AppLanguage = "en",
     onEnd?: () => void,
-    rate = 0.95,
+    priority: SpeechPriority = SpeechPriority.INFO_NLP,
+    sessionId: string = SpeechManager.getActiveSessionId(),
+    id: string = `voice-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
   ): void {
-    if (!this.synth) {
-      onEnd?.();
-      return;
-    }
-    try {
-      this.stopSpeech();
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      const targetBcp47 = LANG_BCP47[lang] ?? "en-IN";
-      utterance.lang = targetBcp47;
-      utterance.rate = rate;
-      utterance.pitch = 1.0;
-
-      // Try finding exact matching voice for requested language
-      const voices = this.synth.getVoices() || [];
-      const matchedVoice = voices.find(
-        (v) => v.lang.startsWith(targetBcp47.split("-")[0]!) || v.lang.toLowerCase().includes(lang),
-      );
-      if (matchedVoice) {
-        utterance.voice = matchedVoice;
-      }
-
-      utterance.onend = () => {
-        this.activeUtterance = null;
-        onEnd?.();
-      };
-      utterance.onerror = (e) => {
-        console.warn("Speech error caught safely:", e);
-        this.activeUtterance = null;
-        onEnd?.();
-      };
-
-      this.activeUtterance = utterance;
-      this.synth.speak(utterance);
-    } catch (e) {
-      console.warn("SpeechSynthesis error caught safely:", e);
-      onEnd?.();
-    }
+    SpeechManager.speak({
+      id,
+      text,
+      lang,
+      priority,
+      sessionId,
+      onEnd,
+    });
   }
 
   public static isSpeaking(): boolean {
-    return !!(this.synth && (this.synth.speaking || this.activeUtterance !== null));
+    return SpeechManager.isSpeaking();
   }
 
   public static stopSpeech(): void {
-    if (this.synth) {
-      this.synth.cancel();
-      this.activeUtterance = null;
-    }
+    SpeechManager.cancel("VoiceService.stopSpeech requested");
   }
 
   public static pauseSpeech(): void {
-    if (this.synth && this.synth.speaking) {
-      this.synth.pause();
-    }
+    SpeechManager.pause();
   }
 
   public static resumeSpeech(): void {
-    if (this.synth && this.synth.paused) {
-      this.synth.resume();
-    }
+    SpeechManager.resume();
   }
 
   public static isSupportedSTT(): boolean {
     if (typeof window === "undefined") return false;
     return !!(window as any).SpeechRecognition || !!(window as any).webkitSpeechRecognition;
   }
+
 
   public static startListening(
     lang: AppLanguage,
@@ -195,11 +161,17 @@ export class VoiceService {
     this.recognition = new SpeechRecognitionClass();
     this.recognition.continuous = false;
     this.recognition.interimResults = false;
-    this.recognition.lang = LANG_BCP47[lang];
+    this.recognition.lang = LANGUAGE_CONFIG[lang]?.speechRecognition || "en-IN";
 
     this.recognition.onresult = (event: any) => {
+      if (SpeechManager.isSpeaking()) {
+        // Ignore microphone input while application itself is speaking to prevent self-loop
+        return;
+      }
       const transcript = event.results[0]?.[0]?.transcript ?? "";
-      onResult(transcript);
+      if (transcript.trim()) {
+        onResult(transcript.trim());
+      }
     };
 
     this.recognition.onerror = (event: any) => {

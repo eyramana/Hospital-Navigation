@@ -1,667 +1,1485 @@
-import { Canvas, useFrame } from "@react-three/fiber";
-<<<<<<< HEAD
-import { Edges, Html, Line, OrbitControls, Sparkles } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Edges, Line, OrbitControls, Sparkles, Html } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as THREE from "three";
 import {
   Layers,
-  Navigation2,
   RotateCcw,
-  Compass,
-  Filter,
   Plus,
   Minus,
   LocateFixed,
   Crosshair,
-  Map as MapIcon,
-  Cuboid,
+  Play,
+  Pause,
+  Compass,
+  Filter,
+  Eye,
+  EyeOff,
+  Navigation,
+  Navigation2,
+  ShieldAlert,
+  Building2,
+  Car,
+  Footprints,
+  Sparkles as SparklesIcon,
+  Check,
+  ChevronRight,
+  ArrowUpDown,
+  X,
 } from "lucide-react";
 import { CANVAS, CORRIDOR, floorById, FLOORS } from "@/lib/hospital/floors";
 import { RING, roomRects, NODES } from "@/lib/hospital/graph";
 import { useHospinav } from "@/lib/hospital/store";
-import type { SpaceDef, SpaceType } from "@/lib/hospital/types";
+import { SpeechManager, type SpeechState } from "@/lib/hospital/speechManager";
+import type { GraphNode, SpaceDef, SpaceType } from "@/lib/hospital/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
+import {
+  RoomInterior,
+  CorridorCeilingLights,
+  CorridorWayfindingSign,
+} from "./HospitalInteriors";
+import { resolveAvatarCollision, AVATAR_RADIUS } from "@/lib/hospital/collision";
 
-// Scale factors
-=======
-import { Edges, Line, OrbitControls, Sparkles } from "@react-three/drei";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import * as THREE from "three";
-import { Layers, Navigation2, RotateCcw } from "lucide-react";
-import { CANVAS, CORRIDOR, floorById, FLOORS } from "@/lib/hospital/floors";
-import { RING, roomRects } from "@/lib/hospital/graph";
-import { useHospinav } from "@/lib/hospital/store";
-import type { SpaceDef, SpaceType } from "@/lib/hospital/types";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-
->>>>>>> origin/main
-const SCALE = 0.01;
-const FLOOR_GAP = 1.45;
-const FLOOR_THICKNESS = 0.12;
-const SPACE_HEIGHT = 0.42;
+// ==========================================
+// 1. SCALE, THEME & TRANSFORMS
+// ==========================================
+const SCALE = 0.048;
+const FLOOR_HEIGHT_BASE = 4.4;
+const FLOOR_THICKNESS = 0.22;
+const SPACE_HEIGHT = 2.45;
 const FLOOR_CENTER = 1.5;
-<<<<<<< HEAD
-const SHELL_MARGIN = 0.9;
+const SHELL_MARGIN = 1.2;
+const WALL_THICKNESS = 0.16;
 
-=======
-const CLOUD_RADIUS_MIN = 6.5;
-const CLOUD_RADIUS_MAX = 10;
-const CLOUD_HEIGHT_SPREAD = 5.5;
-const FLOAT_SPEED = 2.2;
-const CAMERA_LERP = 1.6;
-const SHELL_MARGIN = 0.9;
+export const modelX = (x: number) => (x - CANVAS.w / 2) * SCALE;
+export const modelZ = (y: number) => (y - CANVAS.h / 2) * SCALE;
 
-type Mode = "idle" | "navigating";
-type ManualView = "auto" | Mode;
-
-const SPACE_COLORS: Partial<Record<SpaceType, string>> = {
-  department: "#5b8def",
-  emergency: "#1d4ed8",
-  icu: "#1d4ed8",
-  ot: "#1e3a5f",
-  lift: "#eef4fb",
-  stairs: "#dbe6f5",
-  ramp: "#dbe6f5",
-  aed: "#7fb3e8",
-  firstaid: "#7fb3e8",
-  exit: "#7fb3e8",
-  entrance: "#bcdcf7",
-  reception: "#bcdcf7",
-  pharmacy: "#bcdcf7",
-  lab: "#bcdcf7",
-  radiology: "#bcdcf7",
-  billing: "#bcdcf7",
-  cafeteria: "#bcdcf7",
+// Clean, light hospital aesthetic colors (no orange as dominant accent)
+const PALETTE = {
+  bg: "#F0F6FC",
+  floorSlab: "#F8FAFC",
+  floorSlabEdge: "#CBD5E1",
+  floorSlabActive: "#FFFFFF",
+  floorSlabActiveEdge: "#2563EB",
+  corridor: "#F1F5F9",
+  corridorStripe: "#2563EB",
+  corridorStripeSecondary: "#60A5FA",
+  wall: "#E2E8F0",
+  wallActive: "#93C5FD",
+  glassFacade: "#93C5FD",
+  routePrimary: "#2563EB",
+  routeGlow: "#60A5FA",
+  walkerMarker: "#2563EB",
+  walkerHalo: "#93C5FD",
+  accessibleBay: "#2563EB",
+  emergencyRed: "#DC2626",
+  roadAsphalt: "#334155",
+  roadStripe: "#F8FAFC",
+  grass: "#94A3B8",
+  sidewalk: "#E2E8F0",
 };
 
->>>>>>> origin/main
-const floorY = (level: number) => (level - FLOOR_CENTER) * FLOOR_GAP;
-const modelX = (x: number) => (x - CANVAS.w / 2) * SCALE;
-const modelZ = (y: number) => (y - CANVAS.h / 2) * SCALE;
-
-<<<<<<< HEAD
-// Blue & White color system hierarchy
+// Subtle clinical department finishes
 const SPACE_COLORS: Partial<Record<SpaceType, string>> = {
-  department: "#3b82f6", // Medium blue
-  emergency: "#2563eb",  // Strong blue
-  icu: "#1d4ed8",        // Deep blue
-  ot: "#1e3a8a",         // Dark blue
-  lift: "#0284c7",        // Sky blue
-  stairs: "#64748b",      // Blue gray
-  ramp: "#0284c7",
-  aed: "#3b82f6",
-  firstaid: "#3b82f6",
-  exit: "#0284c7",
-  entrance: "#38bdf8",    // Light blue
-  reception: "#0284c7",
-  pharmacy: "#2563eb",
-  lab: "#3b82f6",
-  radiology: "#1d4ed8",
-  billing: "#64748b",
-  cafeteria: "#64748b",
-  toilet: "#94a3b8",
-  waiting: "#94a3b8",
+  department: "#DBEAFE",
+  emergency: "#FEE2E2",
+  icu: "#EDE9FE",
+  ot: "#E0E7FF",
+  lift: "#BFDBFE",
+  stairs: "#E2E8F0",
+  ramp: "#D1FAE5",
+  aed: "#FEE2E2",
+  firstaid: "#FEE2E2",
+  exit: "#E2E8F0",
+  entrance: "#BFDBFE",
+  reception: "#DBEAFE",
+  pharmacy: "#D1FAE5",
+  lab: "#E0F2FE",
+  radiology: "#E0E7FF",
+  billing: "#F1F5F9",
+  cafeteria: "#FFEDD5",
+  toilet: "#F1F5F9",
+  waiting: "#EFF6FF",
+  parking: "#CBD5E1",
+  accessibleParking: "#2563EB",
+  dropOff: "#BFDBFE",
 };
+
+// ==========================================
+// 2. CAMPUS PROCEDURAL ENVIRONMENT
+// ==========================================
 
 function LowPolyTree({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      {/* Trunk */}
-      <mesh position={[0, 0.3, 0]}>
-        <cylinderGeometry args={[0.06, 0.09, 0.6, 6]} />
-        <meshStandardMaterial color="#78350f" roughness={0.9} />
+      <mesh position={[0, 0.35, 0]}>
+        <cylinderGeometry args={[0.07, 0.1, 0.7, 6]} />
+        <meshStandardMaterial color="#475569" roughness={0.9} />
       </mesh>
-      {/* Foliage tier 1 */}
-      <mesh position={[0, 0.75, 0]}>
-        <coneGeometry args={[0.42, 0.7, 6]} />
-        <meshStandardMaterial color="#059669" roughness={0.7} />
+      <mesh position={[0, 0.9, 0]}>
+        <coneGeometry args={[0.55, 0.85, 6]} />
+        <meshStandardMaterial color="#10B981" roughness={0.75} />
       </mesh>
-      {/* Foliage tier 2 */}
-      <mesh position={[0, 1.1, 0]}>
-        <coneGeometry args={[0.3, 0.55, 6]} />
-        <meshStandardMaterial color="#10b981" roughness={0.7} />
+      <mesh position={[0, 1.35, 0]}>
+        <coneGeometry args={[0.38, 0.65, 6]} />
+        <meshStandardMaterial color="#34D399" roughness={0.7} />
       </mesh>
+    </group>
+  );
+}
+
+function MovingCar({
+  baseY,
+  offset,
+  speed,
+  laneZ,
+}: {
+  baseY: number;
+  offset: number;
+  speed: number;
+  laneZ: number;
+}) {
+  const carRef = useRef<THREE.Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!carRef.current) return;
+    carRef.current.position.x = ((clock.elapsedTime * speed + offset + 40) % 80) - 40;
+  });
+
+  return (
+    <group ref={carRef} position={[0, baseY + 0.18, laneZ]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh castShadow>
+        <boxGeometry args={[1.7, 0.6, 3.8]} />
+        <meshStandardMaterial color="#E2E8F0" roughness={0.3} metalness={0.15} />
+      </mesh>
+      <mesh position={[0, 0.42, -0.1]}>
+        <boxGeometry args={[1.4, 0.45, 1.9]} />
+        <meshStandardMaterial color="#93C5FD" roughness={0.2} metalness={0.1} />
+      </mesh>
+      {[-0.65, 0.65].flatMap((wheelX) =>
+        [-1.2, 1.2].map((wheelZ) => (
+          <mesh key={`${wheelX}-${wheelZ}`} position={[wheelX, -0.18, wheelZ]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.26, 0.26, 0.16, 12]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.8} />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
+}
+
+function ParkedAmbulance({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation={[0, Math.PI, 0]}>
+      {/* Main Ambulance Van Body */}
+      <mesh position={[0, 0.65, 0]} castShadow>
+        <boxGeometry args={[2.0, 1.1, 4.4]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.25} />
+      </mesh>
+      {/* Front Cab */}
+      <mesh position={[0, 0.42, 1.6]} castShadow>
+        <boxGeometry args={[1.9, 0.8, 1.2]} />
+        <meshStandardMaterial color="#FFFFFF" roughness={0.25} />
+      </mesh>
+      {/* Windshield */}
+      <mesh position={[0, 0.55, 1.7]}>
+        <boxGeometry args={[1.7, 0.5, 0.9]} />
+        <meshStandardMaterial color="#93C5FD" roughness={0.15} metalness={0.1} />
+      </mesh>
+      {/* Emergency Red Livery Stripe */}
+      <mesh position={[0, 0.62, 0]}>
+        <boxGeometry args={[2.02, 0.22, 4.2]} />
+        <meshStandardMaterial color="#DC2626" roughness={0.3} />
+      </mesh>
+      {/* Medical Cross Sign on Side */}
+      {[-1.02, 1.02].map((sideX) => (
+        <group key={`cross-${sideX}`} position={[sideX, 0.65, -0.5]} rotation={[0, sideX > 0 ? Math.PI / 2 : -Math.PI / 2, 0]}>
+          <mesh>
+            <boxGeometry args={[0.5, 0.15, 0.02]} />
+            <meshBasicMaterial color="#DC2626" />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[0.15, 0.5, 0.02]} />
+            <meshBasicMaterial color="#DC2626" />
+          </mesh>
+        </group>
+      ))}
+      {/* Emergency Lightbar on Roof */}
+      <mesh position={[0, 1.26, 0.8]}>
+        <boxGeometry args={[1.2, 0.16, 0.35]} />
+        <meshStandardMaterial color="#DC2626" emissive="#EF4444" emissiveIntensity={1.2} />
+      </mesh>
+      {/* Wheels */}
+      {[-0.75, 0.75].flatMap((wheelX) =>
+        [-1.3, 1.3].map((wheelZ) => (
+          <mesh key={`amb-wheel-${wheelX}-${wheelZ}`} position={[wheelX, 0.2, wheelZ]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
+            <meshStandardMaterial color="#1E293B" roughness={0.8} />
+          </mesh>
+        )),
+      )}
     </group>
   );
 }
 
 function CampusEnvironment({ baseY }: { baseY: number }) {
-  const treePositions: [number, number, number][] = [
-    [-6.5, baseY, -4.5],
-    [-4.5, baseY, -4.8],
-    [5.5, baseY, -4.6],
-    [7.2, baseY, -4.2],
-    [-7.0, baseY, 3.8],
-    [-5.8, baseY, 5.2],
-    [6.2, baseY, 4.2],
-    [7.5, baseY, 5.0],
-  ];
+  // Trees along perimeter and walkways
+  const trees = useMemo(() => {
+    const coords: [number, number, number][] = [];
+    // North side along entrance road
+    for (let x = -28; x <= 28; x += 7) coords.push([x, baseY, -24]);
+    // East side
+    for (let z = -20; z <= 18; z += 6.5) coords.push([29, baseY, z]);
+    // West side
+    for (let z = -20; z <= 18; z += 6.5) coords.push([-29, baseY, z]);
+    // South garden
+    for (let x = -24; x <= 24; x += 8) coords.push([x, baseY, 22]);
+    return coords;
+  }, [baseY]);
+
+  // Parked Visitor Cars
+  const parkedCars = [
+    [-3, -16.5, "#FFFFFF"],
+    [1.5, -16.5, "#93C5FD"],
+    [6, -16.5, "#E2E8F0"],
+    [10.5, -16.5, "#64748B"],
+  ] as const;
 
   return (
-    <group>
-      {/* Clean White Campus Ground Base */}
-      <mesh position={[0, baseY + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[24, 18]} />
-        <meshStandardMaterial color="#f8fafc" roughness={0.95} />
+    <group name="campus-environment">
+      {/* Main Ground Plate */}
+      <mesh position={[0, baseY - 0.12, 0]} receiveShadow>
+        <boxGeometry args={[78, 0.24, 62]} />
+        <meshStandardMaterial color="#F1F5F9" roughness={0.9} />
       </mesh>
 
-      {/* Main Hospital Entrance Canopy & Glass Portal */}
-      <group position={[-2.8, baseY, -0.8]}>
-        {/* Canopy Roof */}
-        <mesh position={[0, 0.55, 0]}>
-          <boxGeometry args={[1.6, 0.1, 1.4]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.3} />
-          <Edges color="#2563eb" linewidth={2} />
-        </mesh>
-        {/* Support Pillars */}
-        <mesh position={[-0.7, 0.28, -0.6]}>
-          <cylinderGeometry args={[0.04, 0.04, 0.55, 8]} />
-          <meshStandardMaterial color="#94a3b8" />
-        </mesh>
-        <mesh position={[0.7, 0.28, -0.6]}>
-          <cylinderGeometry args={[0.04, 0.04, 0.55, 8]} />
-          <meshStandardMaterial color="#94a3b8" />
-        </mesh>
-        {/* Glass Doors */}
-        <mesh position={[0, 0.3, 0.6]}>
-          <boxGeometry args={[0.9, 0.6, 0.04]} />
-          <meshStandardMaterial color="#60a5fa" transparent opacity={0.7} roughness={0.1} />
-        </mesh>
-      </group>
-
-      {/* Organized Car Parking Area A & B */}
-      <mesh position={[0.5, baseY + 0.02, 3.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[9.5, 3.2]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.85} />
+      {/* Grass Lawn Perimeter */}
+      <mesh position={[0, baseY - 0.08, 0]} receiveShadow>
+        <boxGeometry args={[74, 0.18, 58]} />
+        <meshStandardMaterial color="#E2E8F0" roughness={0.95} />
       </mesh>
-      
-      {/* White Parking Bay Dividers */}
-      {[-3.5, -2.0, -0.5, 1.0, 2.5, 4.0].map((x, idx) => (
-        <group key={`park-bay-${idx}`}>
-          <mesh position={[x, baseY + 0.025, 3.2]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.06, 2.6]} />
-            <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />
+
+      {/* Approach Roadway (Asphalt) */}
+      <mesh position={[0, baseY + 0.02, -26]} receiveShadow>
+        <boxGeometry args={[76, 0.06, 8.5]} />
+        <meshStandardMaterial color="#334155" roughness={0.88} />
+      </mesh>
+
+      {/* Road Lane Markings */}
+      {[-28, -26, -24].map((z) => (
+        <mesh key={`road-stripe-${z}`} position={[0, baseY + 0.06, z]}>
+          <boxGeometry args={[70, 0.02, 0.14]} />
+          <meshBasicMaterial color="#F8FAFC" />
+        </mesh>
+      ))}
+
+      {/* Main Pedestrian Sidewalk / Entrance Plaza */}
+      <mesh position={[0, baseY + 0.035, -14]} receiveShadow>
+        <boxGeometry args={[68, 0.06, 12]} />
+        <meshStandardMaterial color="#E2E8F0" roughness={0.85} />
+      </mesh>
+
+      {/* Visitor Parking Bay (Asphalt Pad) */}
+      <mesh position={[6, baseY + 0.045, -16.5]}>
+        <boxGeometry args={[22, 0.04, 6.2]} />
+        <meshStandardMaterial color="#475569" roughness={0.85} />
+      </mesh>
+
+      {/* Parking Stall White Striping */}
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={`stall-line-${i}`} position={[-4 + i * 4.5, baseY + 0.075, -16.5]}>
+          <boxGeometry args={[0.1, 0.02, 5.8]} />
+          <meshBasicMaterial color="#F8FAFC" />
+        </mesh>
+      ))}
+
+      {/* ACCESSIBLE PARKING BAY (Directly near Entrance Walkway, Painted Hospital Blue) */}
+      <mesh position={[-10, baseY + 0.048, -16.5]}>
+        <boxGeometry args={[8.5, 0.045, 6.2]} />
+        <meshStandardMaterial color="#2563EB" roughness={0.5} />
+      </mesh>
+      {/* White Wheelchair Marking Box */}
+      <mesh position={[-10, baseY + 0.075, -16.5]}>
+        <boxGeometry args={[2.0, 0.02, 2.0]} />
+        <meshBasicMaterial color="#FFFFFF" />
+      </mesh>
+      {/* Blue inner symbol */}
+      <mesh position={[-10, baseY + 0.088, -16.5]}>
+        <boxGeometry args={[1.2, 0.02, 1.2]} />
+        <meshBasicMaterial color="#2563EB" />
+      </mesh>
+
+      {/* EMERGENCY AMBULANCE BAY (Painted Hazard Chevrons outside Emergency wing) */}
+      <mesh position={[-19, baseY + 0.045, -14.5]}>
+        <boxGeometry args={[7.5, 0.045, 9.5]} />
+        <meshStandardMaterial color="#DC2626" roughness={0.6} />
+      </mesh>
+      {/* Yellow/White Crosshatch border */}
+      <mesh position={[-19, baseY + 0.075, -14.5]}>
+        <boxGeometry args={[7.0, 0.02, 9.0]} />
+        <meshBasicMaterial color="#FEE2E2" />
+      </mesh>
+      <mesh position={[-19, baseY + 0.082, -14.5]}>
+        <boxGeometry args={[6.2, 0.02, 8.2]} />
+        <meshBasicMaterial color="#DC2626" />
+      </mesh>
+      <ParkedAmbulance position={[-19, baseY + 0.08, -14.5]} />
+
+      {/* Parked Cars in Visitor Bays */}
+      {parkedCars.map(([x, z, color], i) => (
+        <group key={`parked-car-${i}`} position={[x, baseY + 0.18, z]}>
+          <mesh castShadow>
+            <boxGeometry args={[1.8, 0.6, 3.8]} />
+            <meshStandardMaterial color={color} roughness={0.3} metalness={0.12} />
+          </mesh>
+          <mesh position={[0, 0.42, -0.1]}>
+            <boxGeometry args={[1.4, 0.44, 1.9]} />
+            <meshStandardMaterial color="#93C5FD" roughness={0.2} metalness={0.1} />
           </mesh>
         </group>
       ))}
 
-      {/* Wheelchair Accessible Parking Blue Bay */}
-      <group position={[-2.75, baseY + 0.026, 3.2]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[1.45, 2.6]} />
-          <meshStandardMaterial color="#0284c7" transparent opacity={0.4} />
+      {/* Dynamic Moving Road Cars */}
+      <MovingCar baseY={baseY} offset={0} speed={4.8} laneZ={-27.5} />
+      <MovingCar baseY={baseY} offset={30} speed={-4.0} laneZ={-24.5} />
+
+      {/* Pedestrian Crosswalks */}
+      {[-16, -14, -12, -10, -8, -6].map((x) => (
+        <mesh key={`crosswalk-${x}`} position={[x, baseY + 0.07, -21.8]}>
+          <boxGeometry args={[1.0, 0.02, 3.8]} />
+          <meshBasicMaterial color="#F8FAFC" />
+        </mesh>
+      ))}
+
+      {/* MAIN ENTRANCE CANOPY WITH "HAV NAV" & "MAIN ENTRANCE" SIGNAGE */}
+      <group position={[modelX(130), baseY, modelZ(70) - 2.5]}>
+        {/* Cantilever Canopy Roof */}
+        <mesh position={[0, 3.4, 0]} castShadow>
+          <boxGeometry args={[7.8, 0.32, 4.8]} />
+          <meshStandardMaterial color="#FFFFFF" roughness={0.2} metalness={0.1} />
+        </mesh>
+        {/* Canopy Blue Accent Fascia */}
+        <mesh position={[0, 3.25, 0]}>
+          <boxGeometry args={[7.95, 0.12, 4.95]} />
+          <meshStandardMaterial color="#2563EB" roughness={0.3} />
+        </mesh>
+        {/* Columns */}
+        {[-3.4, 3.4].map((colX) => (
+          <mesh key={`canopy-col-${colX}`} position={[colX, 1.6, -1.8]}>
+            <cylinderGeometry args={[0.12, 0.12, 3.2, 12]} />
+            <meshStandardMaterial color="#64748B" metalness={0.6} roughness={0.3} />
+          </mesh>
+        ))}
+        {/* HAV NAV 3D Front Signboard */}
+        <mesh position={[0, 2.8, 2.45]}>
+          <boxGeometry args={[4.4, 0.72, 0.14]} />
+          <meshStandardMaterial color="#2563EB" roughness={0.2} />
+        </mesh>
+        {/* White Text Plate representing "HAV NAV" */}
+        <mesh position={[0, 2.8, 2.54]}>
+          <boxGeometry args={[3.8, 0.42, 0.04]} />
+          <meshBasicMaterial color="#FFFFFF" />
+        </mesh>
+        <mesh position={[0, 2.8, 2.57]}>
+          <boxGeometry args={[2.8, 0.22, 0.02]} />
+          <meshBasicMaterial color="#16324F" />
         </mesh>
       </group>
 
-      {/* Low-Poly Parked Cars */}
-      <mesh position={[-3.5, baseY + 0.2, 3.1]}>
-        <boxGeometry args={[0.8, 0.35, 1.4]} />
-        <meshStandardMaterial color="#2563eb" roughness={0.4} />
-      </mesh>
-      <mesh position={[-0.5, baseY + 0.2, 3.1]}>
-        <boxGeometry args={[0.8, 0.35, 1.4]} />
-        <meshStandardMaterial color="#0284c7" roughness={0.4} />
-      </mesh>
-      <mesh position={[2.5, baseY + 0.2, 3.1]}>
-        <boxGeometry args={[0.8, 0.35, 1.4]} />
-        <meshStandardMaterial color="#64748b" roughness={0.4} />
-      </mesh>
+      {/* Campus Approach Monument Sign: "HAV NAV HOSPITAL" */}
+      <group position={[-16, baseY, -21]}>
+        <mesh position={[0, 1.1, 0]} castShadow>
+          <boxGeometry args={[3.2, 2.2, 0.4]} />
+          <meshStandardMaterial color="#FFFFFF" roughness={0.3} />
+          <Edges color="#2563EB" linewidth={2} />
+        </mesh>
+        <mesh position={[0, 1.4, 0.22]}>
+          <boxGeometry args={[2.8, 0.8, 0.06]} />
+          <meshStandardMaterial color="#2563EB" roughness={0.2} />
+        </mesh>
+      </group>
 
-      {/* Outdoor Pedestrian Walkway connecting Parking -> Main Entrance */}
-      <mesh position={[-2.75, baseY + 0.028, 1.2]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.2, 2.8]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.8} />
-      </mesh>
+      {/* Emergency Department Signboard */}
+      <group position={[-20, baseY, -9.5]}>
+        <mesh position={[0, 2.4, 0]}>
+          <boxGeometry args={[3.6, 0.7, 0.14]} />
+          <meshStandardMaterial color="#DC2626" roughness={0.2} />
+        </mesh>
+      </group>
 
-      {/* Stylized Muted Green Low-Poly Trees */}
-      {treePositions.map((pos, i) => (
-        <LowPolyTree key={`tree-${i}`} position={pos} />
+      {/* Modern Benches along pedestrian plaza */}
+      {[-8, 4, 16].map((bx) => (
+        <group key={`bench-${bx}`} position={[bx, baseY + 0.15, -11]}>
+          <mesh position={[0, 0.22, 0]}>
+            <boxGeometry args={[1.6, 0.08, 0.55]} />
+            <meshStandardMaterial color="#475569" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.5, -0.24]}>
+            <boxGeometry args={[1.6, 0.48, 0.06]} />
+            <meshStandardMaterial color="#64748B" roughness={0.7} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Perimeter and Garden Trees */}
+      {trees.map((pos, i) => (
+        <LowPolyTree key={`campus-tree-${i}`} position={pos} />
       ))}
     </group>
   );
-=======
-function useCloudOffsets() {
-  return useMemo(() => {
-    const offsets: Record<string, THREE.Vector3> = {};
-    FLOORS.forEach((floor, index) => {
-      const angle = (index / Math.max(1, FLOORS.length)) * Math.PI * 2 + (index * 0.83) % 1;
-      const radiusJitter = ((index * 37) % 100) / 100;
-      const heightJitter = ((index * 53) % 100) / 100 - 0.5;
-      const radius = CLOUD_RADIUS_MIN + radiusJitter * (CLOUD_RADIUS_MAX - CLOUD_RADIUS_MIN);
-      offsets[floor.id] = new THREE.Vector3(
-        Math.cos(angle) * radius,
-        heightJitter * CLOUD_HEIGHT_SPREAD - floorY(floor.level),
-        Math.sin(angle) * radius,
-      );
-    });
-    return offsets;
-  }, []);
 }
 
-function FloatingFloor({
-  floorId,
-  cloudOffset,
-  visible,
-  children,
+// ==========================================
+// 3. BUILDING FACADE & ROOF
+// ==========================================
+
+function BuildingShell({
+  floorYList,
+  glassMode,
 }: {
-  floorId: string;
-  cloudOffset: THREE.Vector3;
-  visible: boolean;
-  children: ReactNode;
+  floorYList: number[];
+  glassMode: "tinted" | "transparent" | "hidden";
 }) {
-  const groupRef = useRef<THREE.Group>(null);
+  if (glassMode === "hidden") return null;
 
-  useFrame((_, delta) => {
-    const group = groupRef.current;
-    if (!group) return;
-    group.position.lerp(cloudOffset, Math.min(1, delta * FLOAT_SPEED));
-    const targetScale = visible ? 1 : 0.0001;
-    const scale = THREE.MathUtils.lerp(group.scale.x, targetScale, Math.min(1, delta * (FLOAT_SPEED + 0.6)));
-    group.scale.setScalar(scale);
-    group.rotation.y += delta * (visible ? 0.05 : 0.02);
-  });
-
-  return <group ref={groupRef} name={`floating-floor-${floorId}`}>{children}</group>;
->>>>>>> origin/main
-}
-
-function BuildingShell({ visible }: { visible: boolean }) {
-  const groupRef = useRef<THREE.Group>(null);
   const width = (RING.x2 - RING.x1) * SCALE + SHELL_MARGIN;
   const depth = (RING.yBottom - RING.yTop) * SCALE + SHELL_MARGIN;
-  const storyHeight = FLOOR_GAP;
-  const baseY = floorY(1) - FLOOR_GAP / 2;
-  const topFloor = FLOORS[FLOORS.length - 1];
-
-  useFrame((_, delta) => {
-    const group = groupRef.current;
-    if (!group) return;
-<<<<<<< HEAD
-    const targetScale = visible ? 1 : 0.0001;
-    const scale = THREE.MathUtils.lerp(group.scale.x, targetScale, Math.min(1, delta * 2.5));
-=======
-    const scale = THREE.MathUtils.lerp(group.scale.x, visible ? 1 : 0.0001, Math.min(1, delta * FLOAT_SPEED));
->>>>>>> origin/main
-    group.scale.setScalar(scale);
-    group.visible = scale > 0.01;
-  });
+  const opacity = glassMode === "transparent" ? 0.08 : 0.24;
 
   return (
-    <group ref={groupRef}>
+    <group name="building-shell">
       {FLOORS.map((floor) => {
-        const y = floorY(floor.level);
-<<<<<<< HEAD
+        const y = floorYList[floor.level] ?? 0;
         return (
-          <group key={`story-${floor.id}`}>
-            {/* Story facade outline */}
-            <mesh position={[0, y, 0]}>
-              <boxGeometry args={[width, storyHeight * 0.92, depth]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.4} transparent opacity={0.4} />
-              <Edges color="#cbd5e1" linewidth={1} />
+          <group key={`facade-${floor.id}`} position={[0, y, 0]}>
+            {/* North glass wall */}
+            <mesh position={[0, 1.8, -depth / 2]} raycast={() => null}>
+              <boxGeometry args={[width, 3.4, 0.08]} />
+              <meshPhysicalMaterial
+                color={PALETTE.glassFacade}
+                transparent
+                opacity={opacity}
+                roughness={0.15}
+                metalness={0.1}
+                depthWrite={false}
+              />
             </mesh>
-            {/* Glass strip */}
-            <mesh position={[0, y - storyHeight * 0.1, 0]}>
-              <boxGeometry args={[width * 1.002, storyHeight * 0.22, depth * 1.002]} />
-              <meshStandardMaterial color="#60a5fa" transparent opacity={0.6} roughness={0.1} metalness={0.2} />
+            {/* South glass wall */}
+            <mesh position={[0, 1.8, depth / 2]} raycast={() => null}>
+              <boxGeometry args={[width, 3.4, 0.08]} />
+              <meshPhysicalMaterial
+                color={PALETTE.glassFacade}
+                transparent
+                opacity={opacity}
+                roughness={0.15}
+                metalness={0.1}
+                depthWrite={false}
+              />
             </mesh>
+            {/* West glass wall */}
+            <mesh position={[-width / 2, 1.8, 0]} raycast={() => null}>
+              <boxGeometry args={[0.08, 3.4, depth]} />
+              <meshPhysicalMaterial
+                color={PALETTE.glassFacade}
+                transparent
+                opacity={opacity}
+                roughness={0.15}
+                metalness={0.1}
+                depthWrite={false}
+              />
+            </mesh>
+            {/* East glass wall */}
+            <mesh position={[width / 2, 1.8, 0]} raycast={() => null}>
+              <boxGeometry args={[0.08, 3.4, depth]} />
+              <meshPhysicalMaterial
+                color={PALETTE.glassFacade}
+                transparent
+                opacity={opacity}
+                roughness={0.15}
+                metalness={0.1}
+                depthWrite={false}
+              />
+            </mesh>
+            {/* Architectural Mullions / Vertical Louvers */}
+            {[-width / 3, 0, width / 3].map((mX) => (
+              <mesh key={`mullion-${mX}`} position={[mX, 1.8, depth / 2 + 0.06]}>
+                <boxGeometry args={[0.12, 3.4, 0.16]} />
+                <meshStandardMaterial color="#64748B" roughness={0.6} />
+              </mesh>
+            ))}
           </group>
         );
       })}
-      {/* Roof structure */}
-      <mesh position={[0, floorY(topFloor?.level ?? FLOOR_CENTER) + storyHeight * 0.62, 0]}>
-        <boxGeometry args={[width * 0.32, storyHeight * 0.28, depth * 0.32]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
-      </mesh>
-      
-      {/* Campus environment */}
-      <CampusEnvironment baseY={baseY} />
-=======
-        return <group key={`story-${floor.id}`}>
-          <mesh position={[0, y, 0]}>
-            <boxGeometry args={[width, storyHeight * 0.92, depth]} />
-            <meshStandardMaterial color="#f5f9fd" roughness={0.5} />
-            <Edges color="#c3d9f2" linewidth={1} />
-          </mesh>
-          <mesh position={[0, y - storyHeight * 0.1, 0]}>
-            <boxGeometry args={[width * 1.003, storyHeight * 0.22, depth * 1.003]} />
-            <meshStandardMaterial color="#4f8fe0" transparent opacity={0.88} roughness={0.2} metalness={0.15} />
-          </mesh>
-        </group>;
-      })}
-      <mesh position={[0, floorY(topFloor?.level ?? FLOOR_CENTER) + storyHeight * 0.62, 0]}>
-        <boxGeometry args={[width * 0.32, storyHeight * 0.28, depth * 0.32]} />
-        <meshStandardMaterial color="#dce8f7" roughness={0.45} />
-      </mesh>
-      <mesh position={[0, baseY + 0.06, depth / 2 + 0.16]}>
-        <boxGeometry args={[width * 0.32, 0.05, 0.32]} />
-        <meshStandardMaterial color="#4f8fe0" />
-      </mesh>
-      <mesh position={[0, baseY + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[width * 2.3, depth * 2.3]} />
-        <meshStandardMaterial color="#eaf1fa" roughness={1} />
-      </mesh>
->>>>>>> origin/main
     </group>
   );
 }
 
-<<<<<<< HEAD
+function RoofCanopy({
+  roofY,
+  roofMode,
+}: {
+  roofY: number;
+  roofMode: "visible" | "faded" | "hidden";
+}) {
+  if (roofMode === "hidden") return null;
 
-=======
->>>>>>> origin/main
+  const width = (RING.x2 - RING.x1) * SCALE + SHELL_MARGIN + 0.8;
+  const depth = (RING.yBottom - RING.yTop) * SCALE + SHELL_MARGIN + 0.8;
+  const opacity = roofMode === "faded" ? 0.18 : 0.88;
+
+  return (
+    <group position={[0, roofY, 0]} name="roof-structure">
+      {/* Main Roof Slab */}
+      <mesh position={[0, 0, 0]} castShadow>
+        <boxGeometry args={[width, 0.22, depth]} />
+        <meshStandardMaterial
+          color="#E2E8F0"
+          transparent={roofMode === "faded"}
+          opacity={opacity}
+          roughness={0.7}
+        />
+        <Edges color="#94A3B8" linewidth={1.5} />
+      </mesh>
+
+      {/* Helipad Marking Pad */}
+      <mesh position={[6, 0.13, 0]}>
+        <boxGeometry args={[8, 0.04, 8]} />
+        <meshStandardMaterial color="#334155" />
+      </mesh>
+      {/* Helipad Yellow Outer Ring */}
+      <mesh position={[6, 0.16, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[2.8, 3.2, 32]} />
+        <meshBasicMaterial color="#FBBF24" side={THREE.DoubleSide} />
+      </mesh>
+      {/* Helipad Letter "H" */}
+      <group position={[6, 0.17, 0]}>
+        <mesh position={[-0.8, 0, 0]}>
+          <boxGeometry args={[0.35, 0.02, 2.4]} />
+          <meshBasicMaterial color="#FFFFFF" />
+        </mesh>
+        <mesh position={[0.8, 0, 0]}>
+          <boxGeometry args={[0.35, 0.02, 2.4]} />
+          <meshBasicMaterial color="#FFFFFF" />
+        </mesh>
+        <mesh position={[0, 0, 0]}>
+          <boxGeometry args={[1.3, 0.02, 0.35]} />
+          <meshBasicMaterial color="#FFFFFF" />
+        </mesh>
+      </group>
+
+      {/* HVAC and Mechanical Enclosures */}
+      {[-8, -14].map((hx) => (
+        <mesh key={`roof-hvac-${hx}`} position={[hx, 0.65, 0]} castShadow>
+          <boxGeometry args={[3.2, 1.1, 2.4]} />
+          <meshStandardMaterial color="#CBD5E1" roughness={0.6} />
+          <Edges color="#64748B" linewidth={1} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+// ==========================================
+// 4. VERTICAL CIRCULATION (ELEVATOR & STAIRS)
+// ==========================================
+
+function VerticalElevatorShaft({
+  baseY,
+  topY,
+  walkerFloorY,
+  isMovingVertical,
+}: {
+  baseY: number;
+  topY: number;
+  walkerFloorY: number;
+  isMovingVertical: boolean;
+}) {
+  const liftAX = modelX(290);
+  const liftAZ = modelZ(300);
+  const shaftHeight = topY - baseY + 3.2;
+  const centerY = (baseY + topY) / 2 + 1.2;
+
+  return (
+    <group name="vertical-circulation">
+      {/* Transparent Glass Elevator Shaft A */}
+      <mesh position={[liftAX, centerY, liftAZ]}>
+        <boxGeometry args={[2.2, shaftHeight, 2.2]} />
+        <meshPhysicalMaterial
+          color="#93C5FD"
+          transparent
+          opacity={0.16}
+          depthWrite={false}
+          roughness={0.2}
+        />
+        <Edges color="#2563EB" linewidth={1.5} />
+      </mesh>
+
+      {/* Moving Elevator Cabin */}
+      <mesh position={[liftAX, walkerFloorY + 0.9, liftAZ]}>
+        <boxGeometry args={[1.8, 1.8, 1.8]} />
+        <meshStandardMaterial
+          color="#2563EB"
+          emissive={isMovingVertical ? "#3B82F6" : "#1D4ED8"}
+          emissiveIntensity={isMovingVertical ? 0.9 : 0.3}
+          roughness={0.3}
+        />
+        <Edges color="#FFFFFF" linewidth={2} />
+      </mesh>
+    </group>
+  );
+}
+
+// ==========================================
+// 5. INTERIOR ROOM DIVISIONS & FURNITURE
+// ==========================================
+
 function SpaceBlock({
   space,
-  floorLevel,
   status,
   selected,
   onSelect,
-<<<<<<< HEAD
   visibleLayer,
-  isFloorActive,
-=======
->>>>>>> origin/main
 }: {
   space: SpaceDef;
-  floorLevel: number;
   status: string;
   selected: boolean;
   onSelect: () => void;
-<<<<<<< HEAD
   visibleLayer: boolean;
-  isFloorActive: boolean;
 }) {
   if (!visibleLayer) return null;
-  const baseOpacity = isFloorActive ? (status === "open" ? 0.95 : 0.3) : 0.25;
-  const color = selected ? "#2563eb" : (SPACE_COLORS[space.type] ?? "#64748b");
-=======
-}) {
-  const opacity = status === "open" ? 0.96 : 0.35;
-  const color = selected ? "#f7c948" : (SPACE_COLORS[space.type] ?? "#718096");
->>>>>>> origin/main
-  const centerY = floorY(floorLevel) + FLOOR_THICKNESS / 2 + SPACE_HEIGHT / 2;
+
+  const left = modelX(space.x);
+  const right = modelX(space.x + space.w);
+  const north = modelZ(space.y);
+  const south = modelZ(space.y + space.h);
+  const centerX = (left + right) / 2;
+  const centerZ = (north + south) / 2;
+  const width = right - left;
+  const depth = Math.abs(south - north);
+  const doorWidth = Math.min(1.4, width * 0.35);
+  const wallH = 1.6;
+  const doorZ = space.door === "top" ? north : south;
+  const farZ = space.door === "top" ? south : north;
+
+  const wallMat = (
+    <meshStandardMaterial
+      color={selected ? "#93C5FD" : PALETTE.wall}
+      roughness={0.8}
+    />
+  );
 
   return (
-    <group onClick={(event) => { event.stopPropagation(); onSelect(); }}>
-<<<<<<< HEAD
-      {/* Space geometry block */}
-      <mesh position={[modelX(space.x + space.w / 2), centerY, modelZ(space.y + space.h / 2)]}>
-        <boxGeometry args={[space.w * SCALE, SPACE_HEIGHT, space.h * SCALE]} />
+    <group onClick={(e) => { e.stopPropagation(); onSelect(); }}>
+      {/* Floor Room Tile */}
+      <mesh position={[centerX, 0.015, centerZ]} receiveShadow>
+        <boxGeometry args={[width, 0.03, depth]} />
         <meshStandardMaterial
-          color={color}
-          transparent
-          opacity={baseOpacity}
-          roughness={0.6}
-          metalness={0.1}
+          color={selected ? "#BFDBFE" : SPACE_COLORS[space.type] ?? "#FFFFFF"}
+          roughness={0.7}
         />
-        <Edges color={selected ? "#60a5fa" : (isFloorActive ? "#1e293b" : "#94a3b8")} linewidth={selected ? 2.5 : 1} />
+        <Edges color={selected ? "#2563EB" : "#CBD5E1"} linewidth={selected ? 2.5 : 1} />
       </mesh>
-      {/* Inner rooms / dividers */}
-      {isFloorActive && roomRects(space).map((room) => (
-        <group key={room.room.no}>
-          <mesh position={[modelX(room.x + room.w / 2), centerY + SPACE_HEIGHT / 2 + 0.012, modelZ(room.y + room.h / 2)]}>
-            <boxGeometry args={[room.w * SCALE, 0.025, room.h * SCALE]} />
-            <meshBasicMaterial color="#ffffff" transparent opacity={status === "open" ? 0.2 : 0.05} />
-            <Edges color="#94a3b8" linewidth={0.8} />
-=======
-      <mesh position={[modelX(space.x + space.w / 2), centerY, modelZ(space.y + space.h / 2)]}>
-        <boxGeometry args={[space.w * SCALE, SPACE_HEIGHT, space.h * SCALE]} />
-        <meshStandardMaterial color={color} transparent opacity={opacity} roughness={0.78} />
-        <Edges color={selected ? "#fff4a8" : "#24364d"} linewidth={selected ? 2.5 : 1} />
+
+      {/* Room Partitions with Walkable Door Openings */}
+      {/* Left Wall */}
+      <mesh position={[left, wallH / 2, centerZ]}>
+        <boxGeometry args={[WALL_THICKNESS, wallH, depth]} />
+        {wallMat}
       </mesh>
-      {roomRects(space).map((room) => (
-        <group key={room.room.no}>
-          <mesh position={[modelX(room.x + room.w / 2), centerY + SPACE_HEIGHT / 2 + 0.012, modelZ(room.y + room.h / 2)]}>
-            <boxGeometry args={[room.w * SCALE, 0.025, room.h * SCALE]} />
-            <meshBasicMaterial color="#e9eef5" transparent opacity={status === "open" ? 0.1 : 0.04} />
-            <Edges color="#b8c7d9" linewidth={0.8} />
->>>>>>> origin/main
-          </mesh>
-        </group>
-      ))}
+      {/* Right Wall */}
+      <mesh position={[right, wallH / 2, centerZ]}>
+        <boxGeometry args={[WALL_THICKNESS, wallH, depth]} />
+        {wallMat}
+      </mesh>
+      {/* Back Wall */}
+      <mesh position={[centerX, wallH / 2, farZ]}>
+        <boxGeometry args={[width, wallH, WALL_THICKNESS]} />
+        {wallMat}
+      </mesh>
+      {/* Front Wall Left of Door */}
+      <mesh position={[centerX - (width + doorWidth) / 4, wallH / 2, doorZ]}>
+        <boxGeometry args={[(width - doorWidth) / 2, wallH, WALL_THICKNESS]} />
+        {wallMat}
+      </mesh>
+      {/* Front Wall Right of Door */}
+      <mesh position={[centerX + (width + doorWidth) / 4, wallH / 2, doorZ]}>
+        <boxGeometry args={[(width - doorWidth) / 2, wallH, WALL_THICKNESS]} />
+        {wallMat}
+      </mesh>
+
+      {/* Clinical Furniture & Doorway Header Signage */}
+      <RoomInterior space={space} />
     </group>
   );
 }
 
-<<<<<<< HEAD
-function YouAreHerePulse({ x, y, level }: { x: number; y: number; level: number }) {
-  const ringRef = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (!ringRef.current) return;
-    const t = (clock.getElapsedTime() * 2) % 1;
-    ringRef.current.scale.setScalar(1 + t * 1.6);
-    (ringRef.current.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.9;
-  });
+// ==========================================
+// 6. 3D HUMANOID AVATAR & LOCATION BEACON
+// ==========================================
 
-  const posY = floorY(level) + 0.35;
-  return (
-    <group position={[modelX(x), posY, modelZ(y)]}>
-      {/* Center dot */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.1, 32]} />
-        <meshBasicMaterial color="#2563eb" side={THREE.DoubleSide} />
-      </mesh>
-      {/* Outer ring pulse */}
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.08, 0.22, 32]} />
-        <meshBasicMaterial color="#60a5fa" transparent opacity={0.8} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
+export type NavViewMode = "eye" | "avatar" | "overview";
 
-function TargetBeacon({ x, y, level }: { x: number; y: number; level: number }) {
-  const beamRef = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (!beamRef.current) return;
-    beamRef.current.rotation.y = clock.getElapsedTime() * 1.5;
-  });
-
-  const posY = floorY(level) + 0.65;
-  return (
-    <group position={[modelX(x), posY, modelZ(y)]}>
-      <mesh ref={beamRef} position={[0, 0.6, 0]}>
-        <cylinderGeometry args={[0.02, 0.18, 1.2, 16]} />
-        <meshBasicMaterial color="#2563eb" transparent opacity={0.45} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[0, 1.2, 0]}>
-        <sphereGeometry args={[0.09, 16, 16]} />
-        <meshStandardMaterial color="#3b82f6" emissive="#2563eb" emissiveIntensity={2} />
-      </mesh>
-    </group>
-  );
-}
-
-function AnimatedLift({ active, floorLevel }: { active: boolean; floorLevel: number }) {
-  const liftRef = useRef<THREE.Mesh>(null);
-  useFrame(({ clock }) => {
-    if (!liftRef.current || !active) return;
-    const t = Math.sin(clock.getElapsedTime() * 1.8) * 0.5 + 0.5;
-    liftRef.current.position.y = floorY(floorLevel) + t * FLOOR_GAP;
-  });
-
-  if (!active) return null;
-  return (
-    <mesh ref={liftRef} position={[modelX(250), floorY(floorLevel), modelZ(260)]}>
-      <boxGeometry args={[0.5, 0.6, 0.4]} />
-      <meshStandardMaterial color="#0284c7" transparent opacity={0.85} emissive="#0369a1" emissiveIntensity={0.6} />
-      <Edges color="#38bdf8" linewidth={2} />
-    </mesh>
-  );
-}
-
-function HospitalScene({
-  activeFloorIds,
+function HospitalAvatar({
+  position,
+  heading,
+  isWalking,
+  playbackSpeed,
+  viewMode,
+  isStale,
+  locationStatus,
+  isLiveMode,
+  floorName,
+  isVerticalTransition,
 }: {
-  activeFloorIds: string[];
+  position: [number, number, number];
+  heading: number;
+  isWalking: boolean;
+  playbackSpeed: number;
+  viewMode: NavViewMode;
+  isStale: boolean;
+  locationStatus?: string | undefined;
+  isLiveMode: boolean;
+  floorName: string;
+  isVerticalTransition: boolean;
 }) {
-  const { activeFloorId, route, simIndex, selectedSpaceId, selectSpace, closures, currentNodeId, destinationId, layers } = useHospinav();
+  const groupRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const torsoRef = useRef<THREE.Group>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
+  const walkPhaseRef = useRef<number>(0);
 
-  const startNode = useMemo(() => NODES.get(currentNodeId), [currentNodeId]);
-  const destNode = useMemo(() => (destinationId ? NODES.get(destinationId) : null), [destinationId]);
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const routePoints = useMemo(() => route?.nodes.map((node) => {
-    return [modelX(node.x), floorY(floorById(node.floorId).level) + 0.38, modelZ(node.y)] as [number, number, number];
-  }) ?? [], [route]);
+  useFrame((state, delta) => {
+    const clampedDelta = Math.min(delta, 0.1);
+    const clock = state.clock;
 
-  const walker = route?.nodes[Math.min(simIndex, Math.max(0, (route?.nodes.length ?? 1) - 1))];
+    // Floor beacon pulse
+    if (haloRef.current) {
+      if (prefersReducedMotion) {
+        haloRef.current.scale.setScalar(1.2);
+        (haloRef.current.material as THREE.MeshBasicMaterial).opacity = 0.5;
+      } else {
+        const t = (clock.getElapsedTime() * 1.2) % 1;
+        haloRef.current.scale.setScalar(1 + t * 0.7);
+        (haloRef.current.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.65;
+      }
+    }
+
+    // Walking stride animation for legs and arms
+    if (isWalking && !isVerticalTransition && !prefersReducedMotion) {
+      walkPhaseRef.current += clampedDelta * (7.5 * playbackSpeed);
+      const phase = walkPhaseRef.current;
+      const legAngle = Math.sin(phase) * 0.48;
+      const armAngle = -Math.sin(phase) * 0.42;
+
+      if (leftLegRef.current) leftLegRef.current.rotation.x = legAngle;
+      if (rightLegRef.current) rightLegRef.current.rotation.x = -legAngle;
+      if (leftArmRef.current) leftArmRef.current.rotation.x = armAngle;
+      if (rightArmRef.current) rightArmRef.current.rotation.x = -armAngle;
+      if (torsoRef.current) torsoRef.current.position.y = 0.95 + Math.abs(Math.sin(phase)) * 0.035;
+    } else {
+      // Natural idle standing posture with breathing cycle
+      const breath = prefersReducedMotion ? 0 : Math.sin(clock.getElapsedTime() * 2.2) * 0.015;
+      if (leftLegRef.current) leftLegRef.current.rotation.x = 0;
+      if (rightLegRef.current) rightLegRef.current.rotation.x = 0;
+      if (leftArmRef.current) leftArmRef.current.rotation.x = 0;
+      if (rightArmRef.current) rightArmRef.current.rotation.x = 0;
+      if (torsoRef.current) torsoRef.current.position.y = 0.95 + breath;
+    }
+  });
+
+  // In Eye View (1st-person forward), hide head & torso to prevent camera near-clipping
+  const showBody = viewMode !== "eye";
 
   return (
-    <>
-      <ambientLight intensity={1.3} color="#ffffff" />
-      <directionalLight castShadow position={[12, 18, 12]} intensity={1.6} shadow-mapSize={[2048, 2048]} color="#ffffff" />
-      <directionalLight position={[-8, 6, -6]} intensity={0.5} color="#f1f5f9" />
-      
-      <BuildingShell visible={!route} />
-      {!route && <Sparkles count={50} scale={[18, 10, 18]} size={2} speed={0.25} opacity={0.35} color="#60a5fa" />}
-=======
-function HospitalScene({ mode, activeFloorIds }: { mode: Mode; activeFloorIds: string[] }) {
-  const { activeFloorId, route, simIndex, selectedSpaceId, selectSpace, closures } = useHospinav();
-  const cloudOffsets = useCloudOffsets();
-  const routePoints = useMemo(() => route?.nodes.map((node) => {
-    const offset = cloudOffsets[node.floorId] ?? new THREE.Vector3();
-    return [modelX(node.x) + offset.x, floorY(floorById(node.floorId).level) + 0.38 + offset.y, modelZ(node.y) + offset.z] as [number, number, number];
-  }) ?? [], [route, cloudOffsets]);
-  const walker = route?.nodes[Math.min(simIndex, Math.max(0, (route?.nodes.length ?? 1) - 1))];
-  const walkerOffset = walker ? (cloudOffsets[walker.floorId] ?? new THREE.Vector3()) : null;
+    <group ref={groupRef} position={position} rotation-y={heading}>
+      {/* 1. Ground Pulsating Halo & Wayfinding Chevron */}
+      <mesh ref={haloRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.26, 0.58, 32]} />
+        <meshBasicMaterial color="#2563EB" transparent opacity={0.6} side={THREE.DoubleSide} />
+      </mesh>
 
-  return (
-    <>
-      <ambientLight intensity={1.35} color="#f4f8ff" />
-      <directionalLight castShadow position={[5, 10, 6]} intensity={1.9} shadow-mapSize={[2048, 2048]} color="#ffffff" />
-      <directionalLight position={[-6, 4, -4]} intensity={0.5} color="#bcdcf7" />
-      <BuildingShell visible={mode === "idle"} />
-      {mode === "idle" && <Sparkles count={50} scale={[16, 8, 16]} size={2} speed={0.2} opacity={0.3} color="#bcdcf7" />}
->>>>>>> origin/main
+      {/* Solid Inner Target Ring */}
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.18, 0.26, 32]} />
+        <meshBasicMaterial color="#38BDF8" side={THREE.DoubleSide} />
+      </mesh>
 
-      {FLOORS.map((floor) => {
-        const y = floorY(floor.level);
-        const active = floor.id === activeFloorId;
-<<<<<<< HEAD
-        const visible = !route || activeFloorIds.includes(floor.id);
-        const baseOpacity = active ? 0.98 : 0.25; // Requirement 8: Selected floor full opacity, other floors semitransparent
+      {/* Direction Heading Pointer Arrow */}
+      <mesh position={[0, 0.03, 0.38]} rotation={[-Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.12, 0.28, 16]} />
+        <meshStandardMaterial color="#38BDF8" emissive="#60A5FA" emissiveIntensity={0.8} />
+      </mesh>
 
-        if (!visible) return null;
+      {/* 2. X-Ray Depth-Agnostic Silhouette (visible through all upper floors and walls) */}
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={999}>
+        <ringGeometry args={[0.28, 0.65, 32]} />
+        <meshBasicMaterial color="#38BDF8" transparent opacity={0.45} depthTest={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0.55, 0]} renderOrder={999}>
+        <sphereGeometry args={[0.15, 16, 16]} />
+        <meshBasicMaterial color="#0284C7" transparent opacity={0.4} depthTest={false} />
+      </mesh>
 
-        return (
-          <group key={floor.id} name={`floor-group-${floor.id}`}>
-            {/* Floor slab */}
-            <mesh position={[0, y, 0]} receiveShadow>
-              <boxGeometry args={[(RING.x2 - RING.x1) * SCALE, FLOOR_THICKNESS, (RING.yBottom - RING.yTop) * SCALE]} />
-              <meshStandardMaterial color={active ? "#ffffff" : "#f1f5f9"} transparent opacity={baseOpacity} roughness={0.5} />
-              <Edges color={active ? "#2563eb" : "#cbd5e1"} linewidth={active ? 2 : 1} />
+      {/* 3. Vertical Light Beacon Pillar */}
+      <mesh position={[0, 1.8, 0]}>
+        <cylinderGeometry args={[0.03, 0.16, 3.4, 16]} />
+        <meshBasicMaterial color="#38BDF8" transparent opacity={0.25} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* 4. 3D Humanoid Walking Character (Visible in Avatar View & Overview) */}
+      {showBody && (
+        <group>
+          {/* Torso & Head Group with walking bob */}
+          <group ref={torsoRef} position={[0, 0.95, 0]}>
+            {/* Jacket / Torso */}
+            <mesh position={[0, 0, 0]} castShadow>
+              <boxGeometry args={[0.34, 0.44, 0.22]} />
+              <meshStandardMaterial color="#1D4ED8" roughness={0.5} />
+            </mesh>
+            {/* White Collar / Lanyard Accent */}
+            <mesh position={[0, 0.16, 0.115]}>
+              <boxGeometry args={[0.14, 0.08, 0.02]} />
+              <meshBasicMaterial color="#FFFFFF" />
             </mesh>
 
-            {/* Corridor band */}
-            <mesh position={[modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2), y + FLOOR_THICKNESS / 2 + 0.008, modelZ(CORRIDOR.band.y + CORRIDOR.band.h / 2)]}>
-              <boxGeometry args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.025, CORRIDOR.band.h * SCALE]} />
-              <meshStandardMaterial color="#e2e8f0" transparent opacity={active ? 0.95 : 0.3} />
+            {/* Head */}
+            <mesh position={[0, 0.36, 0]} castShadow>
+              <sphereGeometry args={[0.15, 16, 16]} />
+              <meshStandardMaterial color="#FDBA74" roughness={0.6} />
+            </mesh>
+            {/* Dark Hair / Cap */}
+            <mesh position={[0, 0.42, -0.02]}>
+              <sphereGeometry args={[0.152, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial color="#0F172A" roughness={0.7} />
             </mesh>
 
-            {/* Spaces & rooms */}
-            {floor.spaces.map((space) => {
-              const isDept = space.type === "department" || space.type === "icu" || space.type === "ot";
-              const isEmerg = space.type === "emergency";
-              const isFac = ["toilet", "cafeteria", "waiting", "pharmacy", "reception", "lab", "radiology", "billing"].includes(space.type);
-              const isServ = ["lift", "stairs", "ramp", "aed", "firstaid", "exit"].includes(space.type);
+            {/* Left Arm (Pivoting at shoulder) */}
+            <group ref={leftArmRef} position={[-0.22, 0.14, 0]}>
+              <mesh position={[0, -0.18, 0]}>
+                <boxGeometry args={[0.09, 0.36, 0.1]} />
+                <meshStandardMaterial color="#1E40AF" />
+              </mesh>
+              {/* Hand */}
+              <mesh position={[0, -0.38, 0]}>
+                <sphereGeometry args={[0.05, 12, 12]} />
+                <meshStandardMaterial color="#FDBA74" />
+              </mesh>
+            </group>
 
-              let visibleLayer = true;
-              if (isDept && !layers.departments) visibleLayer = false;
-              if (isEmerg && !layers.emergency) visibleLayer = false;
-              if (isFac && !layers.facilities) visibleLayer = false;
-              if (isServ && !layers.services) visibleLayer = false;
-
-              return (
-                <SpaceBlock
-                  key={space.id}
-                  space={space}
-                  floorLevel={floor.level}
-                  status={closures[`n-${floor.id}-${space.id}`] ?? "open"}
-                  selected={active && selectedSpaceId === space.id}
-                  onSelect={() => { if (active) selectSpace(selectedSpaceId === space.id ? null : space.id); }}
-                  visibleLayer={visibleLayer}
-                  isFloorActive={active}
-                />
-              );
-            })}
+            {/* Right Arm (Pivoting at shoulder) */}
+            <group ref={rightArmRef} position={[0.22, 0.14, 0]}>
+              <mesh position={[0, -0.18, 0]}>
+                <boxGeometry args={[0.09, 0.36, 0.1]} />
+                <meshStandardMaterial color="#1E40AF" />
+              </mesh>
+              {/* Hand */}
+              <mesh position={[0, -0.38, 0]}>
+                <sphereGeometry args={[0.05, 12, 12]} />
+                <meshStandardMaterial color="#FDBA74" />
+              </mesh>
+            </group>
           </group>
-        );
-      })}
 
-      {/* Start "You Are Here" pulse animation */}
-      {startNode && startNode.floorId === activeFloorId && (
-        <YouAreHerePulse x={startNode.x} y={startNode.y} level={startNode.level} />
-      )}
-
-      {/* Target Destination Beacon */}
-      {destNode && destNode.floorId === activeFloorId && (
-        <TargetBeacon x={destNode.x} y={destNode.y} level={destNode.level} />
-      )}
-
-      {/* Animated Elevator Lift during multi-floor route */}
-      <AnimatedLift active={!!route && route.floors.length > 1} floorLevel={floorById(activeFloorId).level} />
-
-      {/* Active Navigation Path Line */}
-      {routePoints.length > 1 && (
-        <Line points={routePoints} color="#2563eb" lineWidth={5} transparent opacity={0.95} />
-      )}
-
-      {/* Navigation Walker Marker */}
-      {route && walker && (
-        <mesh position={[modelX(walker.x), floorY(floorById(walker.floorId).level) + 0.55, modelZ(walker.y)]} castShadow>
-          <sphereGeometry args={[0.13, 24, 24]} />
-          <meshStandardMaterial color="#ffffff" emissive="#2563eb" emissiveIntensity={1.5} />
-        </mesh>
-      )}
-=======
-        const visible = mode === "idle" || activeFloorIds.includes(floor.id);
-        const cloudOffset = cloudOffsets[floor.id];
-        if (!cloudOffset) return null;
-        return (
-          <FloatingFloor key={floor.id} floorId={floor.id} cloudOffset={cloudOffset} visible={visible}>
-            <mesh position={[0, y, 0]} receiveShadow>
-              <boxGeometry args={[(RING.x2 - RING.x1) * SCALE, FLOOR_THICKNESS, (RING.yBottom - RING.yTop) * SCALE]} />
-              <meshStandardMaterial color={active ? "#eaf2fb" : "#dbe6f5"} transparent opacity={active ? 0.98 : 0.7} roughness={0.7} />
-              <Edges color={active ? "#5b8def" : "#a9c8ea"} linewidth={active ? 1.8 : 1} />
+          {/* Left Leg (Pivoting at hip) */}
+          <group ref={leftLegRef} position={[-0.1, 0.72, 0]}>
+            <mesh position={[0, -0.28, 0]} castShadow>
+              <boxGeometry args={[0.12, 0.56, 0.14]} />
+              <meshStandardMaterial color="#1E293B" roughness={0.6} />
             </mesh>
-            <mesh position={[modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2), y + FLOOR_THICKNESS / 2 + 0.008, modelZ(CORRIDOR.band.y + CORRIDOR.band.h / 2)]}>
-              <boxGeometry args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.025, CORRIDOR.band.h * SCALE]} />
-              <meshStandardMaterial color="#bcd6f2" transparent opacity={active ? 0.95 : 0.55} />
+            {/* Sneaker */}
+            <mesh position={[0, -0.56, 0.04]}>
+              <boxGeometry args={[0.13, 0.08, 0.22]} />
+              <meshStandardMaterial color="#F8FAFC" roughness={0.4} />
             </mesh>
-            {floor.spaces.map((space) => (
-              <SpaceBlock
-                key={space.id}
-                space={space}
-                floorLevel={floor.level}
-                status={closures[`n-${floor.id}-${space.id}`] ?? "open"}
-                selected={active && selectedSpaceId === space.id}
-                onSelect={() => { if (active) selectSpace(selectedSpaceId === space.id ? null : space.id); }}
-              />
-            ))}
-          </FloatingFloor>
-        );
-      })}
+          </group>
 
-      {mode === "navigating" && routePoints.length > 1 && <Line points={routePoints} color="#1d4ed8" lineWidth={4} transparent opacity={0.95} />}
-      {mode === "navigating" && walker && walkerOffset && <mesh position={[modelX(walker.x) + walkerOffset.x, floorY(floorById(walker.floorId).level) + 0.55 + walkerOffset.y, modelZ(walker.y) + walkerOffset.z]} castShadow>
-        <sphereGeometry args={[0.11, 20, 20]} />
-        <meshStandardMaterial color="#ffffff" emissive="#1d4ed8" emissiveIntensity={1.3} />
-      </mesh>}
->>>>>>> origin/main
-    </>
+          {/* Right Leg (Pivoting at hip) */}
+          <group ref={rightLegRef} position={[0.1, 0.72, 0]}>
+            <mesh position={[0, -0.28, 0]} castShadow>
+              <boxGeometry args={[0.12, 0.56, 0.14]} />
+              <meshStandardMaterial color="#1E293B" roughness={0.6} />
+            </mesh>
+            {/* Sneaker */}
+            <mesh position={[0, -0.56, 0.04]}>
+              <boxGeometry args={[0.13, 0.08, 0.22]} />
+              <meshStandardMaterial color="#F8FAFC" roughness={0.4} />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* 5. Modern 3D Location Map Pin & Compact 'You are here' Marker */}
+      <LocationPinMarker
+        floorName={floorName}
+        isWalking={isWalking}
+        isLiveMode={isLiveMode}
+        locationStatus={locationStatus}
+        isStale={isStale}
+        viewMode={viewMode}
+      />
+    </group>
   );
 }
 
-<<<<<<< HEAD
-// Camera controller that respects OrbitControls and NEVER springs back on pointer release!
-function CameraController({
+function LocationPinMarker({
+  floorName,
+  isWalking,
+  isLiveMode,
+  locationStatus,
+  isStale,
+  viewMode,
+}: {
+  floorName: string;
+  isWalking: boolean;
+  isLiveMode: boolean;
+  locationStatus?: string | undefined;
+  isStale: boolean;
+  viewMode: NavViewMode;
+}) {
+  const pinGroupRef = useRef<THREE.Group>(null);
+  const pulseRingRef = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    // Gentle floating bob
+    if (pinGroupRef.current) {
+      pinGroupRef.current.position.y = 1.95 + Math.sin(t * 3.0) * 0.05;
+    }
+    // Subtle animated pulse ring underneath pin
+    if (pulseRingRef.current) {
+      const p = (t * 1.6) % 1;
+      pulseRingRef.current.scale.setScalar(0.7 + p * 0.7);
+      (pulseRingRef.current.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.75;
+    }
+  });
+
+  // In Eye View (1st-person forward), do not render overhead pin right in front of camera
+  if (viewMode === "eye") return null;
+
+  return (
+    <group ref={pinGroupRef} position={[0, 1.95, 0]}>
+      {/* 3D Location Map Pin */}
+      {/* Spherical Head */}
+      <mesh position={[0, 0.22, 0]} renderOrder={998}>
+        <sphereGeometry args={[0.13, 20, 20]} />
+        <meshStandardMaterial color="#2563EB" emissive="#1D4ED8" emissiveIntensity={0.6} roughness={0.25} />
+      </mesh>
+      {/* Inner White Core Dot */}
+      {[-0.08, 0.08].map((sideZ) => (
+        <mesh key={`pin-dot-${sideZ}`} position={[0, 0.22, sideZ]} renderOrder={999}>
+          <sphereGeometry args={[0.045, 14, 14]} />
+          <meshBasicMaterial color="#FFFFFF" depthTest={false} />
+        </mesh>
+      ))}
+      {/* Tapered Inverted Cone pointing down at avatar */}
+      <mesh position={[0, 0.09, 0]} rotation={[Math.PI, 0, 0]} renderOrder={998}>
+        <coneGeometry args={[0.13, 0.22, 20]} />
+        <meshStandardMaterial color="#2563EB" emissive="#1D4ED8" emissiveIntensity={0.6} roughness={0.25} />
+      </mesh>
+      {/* X-Ray Silhouette halo so pin is clearly visible even behind walls */}
+      <mesh position={[0, 0.16, 0]} renderOrder={999}>
+        <sphereGeometry args={[0.16, 16, 16]} />
+        <meshBasicMaterial color="#38BDF8" transparent opacity={0.35} depthTest={false} />
+      </mesh>
+
+      {/* Small animated pulsing ring directly beneath pin tip */}
+      <mesh ref={pulseRingRef} position={[0, -0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={999}>
+        <ringGeometry args={[0.08, 0.22, 24]} />
+        <meshBasicMaterial color="#38BDF8" transparent opacity={0.7} side={THREE.DoubleSide} depthTest={false} />
+      </mesh>
+
+      {/* Small Compact Modern HTML Badge (Fixed screen-space size, NO distanceFactor explosion!) */}
+      <Html position={[0, 0.44, 0]} center zIndexRange={[100, 0]}>
+        <div className="flex flex-col items-center pointer-events-none select-none">
+          <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-600/90 text-white shadow-md border border-white/40 backdrop-blur text-[11px] font-bold tracking-tight whitespace-nowrap">
+            <span className="size-1.5 rounded-full bg-white animate-pulse" />
+            <span>
+              {isLiveMode && locationStatus === "searching"
+                ? "Locating..."
+                : isWalking
+                ? "Walking"
+                : "You are here"}
+            </span>
+            <span className="text-[9.5px] text-blue-200 font-semibold">· {floorName}</span>
+          </div>
+          {/* Downward pointer triangle */}
+          <div className="w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-blue-600/90 drop-shadow-xs" />
+          {isStale && (
+            <span className="text-[8.5px] font-semibold bg-amber-500/95 text-white px-1.5 py-0.2 rounded-full mt-0.5 shadow-xs whitespace-nowrap">
+              Stale location
+            </span>
+          )}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+// ==========================================
+// 7. CONTINUOUS NAVIGATION WALKER & ROUTE CONTROLLER
+// ==========================================
+
+function NavigationSceneController({
+  pathMetrics,
+  floorYList,
+  simRunning,
+  setSimRunning,
+  playbackSpeed,
+  followMode,
+  userInteracting,
+  controlsRef,
+  activeFloorId,
+  setActiveFloorId,
+  simIndex,
+  setSimIndex,
+  routeStepsLength,
+  idleCoords,
+  isNavigating,
+  isStale,
+  navProgressDistance,
+  setNavProgressDistance,
+  hasArrived,
+  setHasArrived,
+  cameraNavMode,
+  isLiveMode,
+  locationStatus,
+  setIsTransitioningVertical,
+  setWalkerY,
+  updateNavigationProgress,
+}: {
+  pathMetrics: {
+    points: [number, number, number][];
+    distances: number[];
+    total: number;
+    nodeFloorIds: string[];
+    nodeLevels: number[];
+  } | null;
+  floorYList: number[];
+  simRunning: boolean;
+  setSimRunning: (running: boolean) => void;
+  playbackSpeed: number;
+  followMode: boolean;
+  userInteracting: boolean;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  activeFloorId: string;
+  setActiveFloorId: (id: string) => void;
+  simIndex: number;
+  setSimIndex: (idx: number) => void;
+  routeStepsLength: number;
+  idleCoords: [number, number, number];
+  isNavigating: boolean;
+  isStale: boolean;
+  navProgressDistance: number;
+  setNavProgressDistance: (d: number) => void;
+  hasArrived: boolean;
+  setHasArrived: (arrived: boolean) => void;
+  cameraNavMode: NavViewMode;
+  isLiveMode: boolean;
+  locationStatus?: string | undefined;
+  setIsTransitioningVertical: (transitioning: boolean) => void;
+  setWalkerY: (y: number) => void;
+  updateNavigationProgress?: (progressRatio: number, currentCoords3D?: [number, number, number]) => void;
+}) {
+  const progressDistRef = useRef<number>(navProgressDistance);
+  const currentHeadingRef = useRef<number>(0);
+  const prevRouteKeyRef = useRef<string>("");
+  const lastThrottleTimeRef = useRef<number>(0);
+  const [currentPosition, setCurrentPosition] = useState<[number, number, number]>(idleCoords);
+  const [isTransitioningVerticalState, setIsTransitioningVerticalState] = useState<boolean>(false);
+  const keysPressed = useRef<{ [key: string]: boolean }>({});
+  const manualPosRef = useRef<[number, number, number] | null>(null);
+  const [isManualWalking, setIsManualWalking] = useState(false);
+
+  // Keyboard listeners for WASD & Arrow Key walkthrough exploration
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+      const key = e.key.toLowerCase();
+      keysPressed.current[key] = true;
+      keysPressed.current[e.code.toLowerCase()] = true;
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      keysPressed.current[key] = false;
+      keysPressed.current[e.code.toLowerCase()] = false;
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, []);
+
+  // Track unique route signature
+  const routeKey = useMemo(() => {
+    if (!pathMetrics || pathMetrics.points.length < 2) return "";
+    const p0 = pathMetrics.points[0]!;
+    const pEnd = pathMetrics.points[pathMetrics.points.length - 1]!;
+    return `${p0[0].toFixed(2)},${p0[1].toFixed(2)},${p0[2].toFixed(2)}->${pEnd[0].toFixed(2)},${pEnd[1].toFixed(2)},${pEnd[2].toFixed(2)}:${pathMetrics.total.toFixed(1)}`;
+  }, [pathMetrics]);
+
+  // Synchronize on actual route change (DOES NOT RESET on floor change or re-renders!)
+  useEffect(() => {
+    if (!routeKey) {
+      prevRouteKeyRef.current = "";
+      manualPosRef.current = null;
+      return;
+    }
+    if (routeKey !== prevRouteKeyRef.current) {
+      prevRouteKeyRef.current = routeKey;
+      manualPosRef.current = null;
+      progressDistRef.current = 0;
+      setNavProgressDistance(0);
+      setHasArrived(false);
+
+      // Initialize heading along first valid segment
+      if (pathMetrics && pathMetrics.points.length >= 2) {
+        for (let i = 0; i < pathMetrics.points.length - 1; i++) {
+          const dx = pathMetrics.points[i + 1]![0] - pathMetrics.points[i]![0];
+          const dz = pathMetrics.points[i + 1]![2] - pathMetrics.points[i]![2];
+          if (Math.hypot(dx, dz) > 0.05) {
+            currentHeadingRef.current = Math.atan2(dx, dz);
+            break;
+          }
+        }
+      }
+    }
+  }, [routeKey, pathMetrics, setNavProgressDistance, setHasArrived]);
+
+  // Reset manual walk position when active floor or idle coordinates change
+  useEffect(() => {
+    manualPosRef.current = null;
+  }, [activeFloorId, idleCoords]);
+
+  // External reset synchronization (e.g. Restart button)
+  useEffect(() => {
+    if (navProgressDistance === 0) {
+      progressDistRef.current = 0;
+    }
+  }, [navProgressDistance]);
+
+  useFrame((state, delta) => {
+    const clampedDelta = Math.min(delta, 0.1);
+
+    if (isNavigating && pathMetrics && pathMetrics.total > 0) {
+      // 1. Advance distance using elapsed time and selected speed
+      if (simRunning && !hasArrived) {
+        const speed = 1.6 * playbackSpeed;
+        progressDistRef.current += clampedDelta * speed;
+
+        if (progressDistRef.current >= pathMetrics.total) {
+          progressDistRef.current = pathMetrics.total;
+          setSimRunning(false);
+          setHasArrived(true);
+        }
+      }
+
+      if (hasArrived) {
+        progressDistRef.current = pathMetrics.total;
+      }
+
+      const d = Math.max(0, Math.min(progressDistRef.current, pathMetrics.total));
+      const { points, distances, nodeFloorIds, nodeLevels } = pathMetrics;
+
+      // Find active segment along polyline
+      let segIndex = 0;
+      for (let i = 0; i < distances.length - 1; i++) {
+        if (d >= distances[i]! && d <= distances[i + 1]!) {
+          segIndex = i;
+          break;
+        }
+      }
+
+      const d0 = distances[segIndex]!;
+      const d1 = distances[segIndex + 1]!;
+      const p0 = points[segIndex]!;
+      const p1 = points[segIndex + 1]!;
+      const segLen = d1 - d0;
+      const alpha = segLen > 0 ? (d - d0) / segLen : 0;
+
+      const level0 = nodeLevels[segIndex] ?? 0;
+      const level1 = nodeLevels[segIndex + 1] ?? 0;
+      const floorY0 = floorYList[level0] ?? p0[1];
+      const floorY1 = floorYList[level1] ?? p1[1];
+
+      // Current navigator position aligned to dynamic animated floor height
+      let x = p0[0] + (p1[0] - p0[0]) * alpha;
+      const y = floorY0 + (floorY1 - floorY0) * alpha;
+      let z = p0[2] + (p1[2] - p0[2]) * alpha;
+
+      // Detect vertical elevator/stairs movement to trigger exploded floor separation
+      const isVertSeg = Math.abs(p1[1] - p0[1]) > 0.8;
+      setIsTransitioningVerticalState(isVertSeg);
+      setIsTransitioningVertical(isVertSeg);
+
+      // Safe continuous collision clearance against walls & furniture
+      if (!isVertSeg) {
+        const activeFloor = alpha < 0.5 ? nodeFloorIds[segIndex]! : nodeFloorIds[segIndex + 1]!;
+        const colRes = resolveAvatarCollision(x, z, activeFloor, AVATAR_RADIUS);
+        x = colRes.x;
+        z = colRes.z;
+      }
+
+      setCurrentPosition([x, y, z]);
+      setWalkerY(y);
+
+      // Sample look-ahead point for forward heading
+      const lookAheadDist = Math.min(d + 4.2, pathMetrics.total);
+      let aheadSegIdx = segIndex;
+      for (let i = segIndex; i < distances.length - 1; i++) {
+        if (lookAheadDist >= distances[i]! && lookAheadDist <= distances[i + 1]!) {
+          aheadSegIdx = i;
+          break;
+        }
+      }
+      const ad0 = distances[aheadSegIdx]!;
+      const ad1 = distances[aheadSegIdx + 1]!;
+      const ap0 = points[aheadSegIdx]!;
+      const ap1 = points[aheadSegIdx + 1]!;
+      const aSegLen = ad1 - ad0;
+      const aAlpha = aSegLen > 0 ? (lookAheadDist - ad0) / aSegLen : 0;
+      const aheadX = ap0[0] + (ap1[0] - ap0[0]) * aAlpha;
+      const aheadZ = ap0[2] + (ap1[2] - ap0[2]) * aAlpha;
+
+      let fwdX = aheadX - x;
+      let fwdZ = aheadZ - z;
+      if (Math.hypot(fwdX, fwdZ) < 0.05) {
+        const segDx = p1[0] - p0[0];
+        const segDz = p1[2] - p0[2];
+        if (Math.hypot(segDx, segDz) > 0.05) {
+          fwdX = segDx;
+          fwdZ = segDz;
+        }
+      }
+
+      if (Math.hypot(fwdX, fwdZ) > 0.02) {
+        const targetHeading = Math.atan2(fwdX, fwdZ);
+        const angleDiff = Math.atan2(
+          Math.sin(targetHeading - currentHeadingRef.current),
+          Math.cos(targetHeading - currentHeadingRef.current)
+        );
+        currentHeadingRef.current += angleDiff * Math.min(1, clampedDelta * 7.5);
+      }
+
+      const smoothFx = Math.sin(currentHeadingRef.current);
+      const smoothFz = Math.cos(currentHeadingRef.current);
+
+      // Automatically update active floor without resetting progress
+      const activeSegFloor = alpha < 0.5 ? nodeFloorIds[segIndex]! : nodeFloorIds[segIndex + 1]!;
+      if (activeSegFloor && activeSegFloor !== activeFloorId) {
+        setActiveFloorId(activeSegFloor);
+      }
+
+      // ROUTE-ALIGNED CAMERA CONTROLLER
+      if (followMode && !userInteracting && controlsRef.current) {
+        const controls = controlsRef.current;
+        const eyeHeight = 1.55;
+
+        let targetCamPos: THREE.Vector3;
+        let targetLookAt: THREE.Vector3;
+
+        if (cameraNavMode === "eye") {
+          // Eye View: Eye-Level Forward Navigation View looking straight ahead down corridor
+          targetCamPos = new THREE.Vector3(x, y + eyeHeight, z);
+          targetLookAt = new THREE.Vector3(x + smoothFx * 4.5, y + eyeHeight - 0.05, z + smoothFz * 4.5);
+        } else if (cameraNavMode === "avatar") {
+          // Avatar View: Third-person chase view with avatar in frame
+          targetCamPos = new THREE.Vector3(x - smoothFx * 2.8, y + 2.0, z - smoothFz * 2.8);
+          targetLookAt = new THREE.Vector3(x + smoothFx * 3.0, y + 1.25, z + smoothFz * 3.0);
+        } else {
+          // Overview
+          targetCamPos = new THREE.Vector3(x + 16, y + 14, z + 16);
+          targetLookAt = new THREE.Vector3(x, y + 0.5, z);
+        }
+
+        const lerpFactor = Math.min(1, clampedDelta * 7.5);
+        state.camera.position.lerp(targetCamPos, lerpFactor);
+        controls.target.lerp(targetLookAt, lerpFactor);
+        controls.update();
+      }
+
+      // Throttled synchronization for UI progress indicators
+      const now = performance.now();
+      if (now - lastThrottleTimeRef.current > 75) {
+        lastThrottleTimeRef.current = now;
+        setNavProgressDistance(d);
+        if (segIndex !== simIndex) {
+          setSimIndex(segIndex);
+        }
+        if (updateNavigationProgress) {
+          const progressRatio = pathMetrics.total > 0 ? progressDistRef.current / pathMetrics.total : 0;
+          updateNavigationProgress(progressRatio, [x, y, z]);
+        }
+      }
+    } else {
+      // Idle or interactive manual walkthrough mode
+      const idleFloorDef = FLOORS.find((f) => f.id === activeFloorId);
+      const idleY = floorYList[idleFloorDef?.level ?? 0] ?? idleCoords[1];
+
+      // Check if user is pressing WASD or Arrow Keys for manual hospital walkthrough
+      const k = keysPressed.current;
+      const fwd = Boolean(k["w"] || k["arrowup"] || k["keyw"]);
+      const bwd = Boolean(k["s"] || k["arrowdown"] || k["keys"]);
+      const left = Boolean(k["a"] || k["arrowleft"] || k["keya"]);
+      const right = Boolean(k["d"] || k["arrowright"] || k["keyd"]);
+
+      let moving = false;
+      if (fwd || bwd || left || right) {
+        moving = true;
+        const speed = 2.4;
+        const curPos = manualPosRef.current ?? currentPosition;
+
+        // Compute forward and right unit vectors relative to current camera heading or avatar heading
+        let head = currentHeadingRef.current;
+        if (cameraNavMode === "overview" && controlsRef.current) {
+          const cam = state.camera;
+          const camDir = new THREE.Vector3();
+          cam.getWorldDirection(camDir);
+          camDir.y = 0;
+          camDir.normalize();
+          head = Math.atan2(camDir.x, camDir.z);
+        }
+
+        const sinH = Math.sin(head);
+        const cosH = Math.cos(head);
+
+        let moveDirX = 0;
+        let moveDirZ = 0;
+
+        if (fwd) {
+          moveDirX += sinH;
+          moveDirZ += cosH;
+        }
+        if (bwd) {
+          moveDirX -= sinH;
+          moveDirZ -= cosH;
+        }
+        if (left) {
+          moveDirX -= cosH;
+          moveDirZ += sinH;
+        }
+        if (right) {
+          moveDirX += cosH;
+          moveDirZ -= sinH;
+        }
+
+        const len = Math.hypot(moveDirX, moveDirZ);
+        if (len > 0.001) {
+          moveDirX /= len;
+          moveDirZ /= len;
+
+          const stepDist = speed * clampedDelta;
+          const targetX = curPos[0] + moveDirX * stepDist;
+          const targetZ = curPos[2] + moveDirZ * stepDist;
+
+          // Continuous sliding collision solver against all walls & furniture on active floor
+          const colRes = resolveAvatarCollision(targetX, targetZ, activeFloorId, AVATAR_RADIUS);
+
+          // Update heading towards actual movement vector
+          const actualDx = colRes.x - curPos[0];
+          const actualDz = colRes.z - curPos[2];
+          if (Math.hypot(actualDx, actualDz) > 0.005) {
+            const targetHeading = Math.atan2(actualDx, actualDz);
+            const diff = Math.atan2(
+              Math.sin(targetHeading - currentHeadingRef.current),
+              Math.cos(targetHeading - currentHeadingRef.current)
+            );
+            currentHeadingRef.current += diff * Math.min(1, clampedDelta * 10.0);
+          }
+
+          const newPos: [number, number, number] = [colRes.x, idleY, colRes.z];
+          manualPosRef.current = newPos;
+          setCurrentPosition(newPos);
+          setWalkerY(idleY);
+        }
+      } else {
+        // If not actively moving manually and no manual position was established yet, align with idleCoords
+        if (!manualPosRef.current) {
+          const idlePos: [number, number, number] = [idleCoords[0], idleY, idleCoords[2]];
+          setCurrentPosition(idlePos);
+          setWalkerY(idleY);
+        }
+      }
+
+      setIsManualWalking(moving);
+      setIsTransitioningVerticalState(false);
+      setIsTransitioningVertical(false);
+
+      const activePos = manualPosRef.current ?? currentPosition;
+      const [ix, iy, iz] = activePos;
+      const smoothFx = Math.sin(currentHeadingRef.current);
+      const smoothFz = Math.cos(currentHeadingRef.current);
+
+      if (followMode && !userInteracting && controlsRef.current) {
+        const controls = controlsRef.current;
+        if (cameraNavMode === "eye") {
+          const eyeHeight = 1.55;
+          const targetCamPos = new THREE.Vector3(ix, iy + eyeHeight, iz);
+          const targetLookAt = new THREE.Vector3(ix + smoothFx * 4.5, iy + eyeHeight - 0.05, iz + smoothFz * 4.5);
+          state.camera.position.lerp(targetCamPos, Math.min(1, clampedDelta * 5.0));
+          controls.target.lerp(targetLookAt, Math.min(1, clampedDelta * 5.0));
+        } else if (cameraNavMode === "avatar") {
+          const targetCamPos = new THREE.Vector3(ix - smoothFx * 2.8, iy + 2.0, iz - smoothFz * 2.8);
+          const targetLookAt = new THREE.Vector3(ix + smoothFx * 3.0, iy + 1.25, iz + smoothFz * 3.0);
+          state.camera.position.lerp(targetCamPos, Math.min(1, clampedDelta * 5.0));
+          controls.target.lerp(targetLookAt, Math.min(1, clampedDelta * 5.0));
+        } else {
+          controls.target.lerp(
+            new THREE.Vector3(ix, iy + 0.6, iz),
+            Math.min(1, clampedDelta * 4.0)
+          );
+        }
+        controls.update();
+      }
+    }
+  });
+
+  const activeFloorDef = FLOORS.find((f) => f.id === activeFloorId);
+  const floorName = activeFloorDef ? `${activeFloorDef.shortName}` : "Ground Floor";
+
+  return (
+    <HospitalAvatar
+      position={currentPosition}
+      heading={currentHeadingRef.current}
+      isWalking={(isNavigating && simRunning && !hasArrived) || isManualWalking}
+      playbackSpeed={playbackSpeed}
+      viewMode={cameraNavMode}
+      isStale={isStale}
+      locationStatus={locationStatus}
+      isLiveMode={isLiveMode}
+      floorName={floorName}
+      isVerticalTransition={isTransitioningVerticalState}
+    />
+  );
+}
+
+// ==========================================
+// 8. CAMERA TRANSITION & RESPONSIVE FRAMING
+// ==========================================
+
+function SceneCameraController({
   targetPos,
   targetLookAt,
   isAnimating,
@@ -672,24 +1490,36 @@ function CameraController({
   targetLookAt: THREE.Vector3 | null;
   isAnimating: boolean;
   onTransitionEnd: () => void;
-  controlsRef: React.RefObject<OrbitControlsImpl>;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
 }) {
-  useFrame((state, delta) => {
+  const startTimeRef = useRef<number>(0);
+  const startCamPosRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const startLookAtRef = useRef<THREE.Vector3>(new THREE.Vector3());
+
+  useEffect(() => {
+    if (isAnimating && targetPos && targetLookAt && controlsRef.current) {
+      startTimeRef.current = performance.now();
+      startCamPosRef.current.copy(controlsRef.current.object.position);
+      startLookAtRef.current.copy(controlsRef.current.target);
+    }
+  }, [isAnimating, targetPos, targetLookAt, controlsRef]);
+
+  useFrame(() => {
     if (!isAnimating || !targetPos || !targetLookAt || !controlsRef.current) return;
 
-    const camera = state.camera;
+    const camera = controlsRef.current.object;
     const controls = controlsRef.current;
+    const elapsedSec = (performance.now() - startTimeRef.current) / 1000;
+    const duration = 0.85; // 850ms smooth cubic glide
+    const rawProgress = Math.min(1, elapsedSec / duration);
+    // Smooth ease-out cubic
+    const t = 1 - Math.pow(1 - rawProgress, 3);
 
-    // Smooth lerp
-    camera.position.lerp(targetPos, Math.min(1, delta * 3.5));
-    controls.target.lerp(targetLookAt, Math.min(1, delta * 3.5));
+    camera.position.lerpVectors(startCamPosRef.current, targetPos, t);
+    controls.target.lerpVectors(startLookAtRef.current, targetLookAt, t);
     controls.update();
 
-    // Check if lerp reached destination
-    const posDist = camera.position.distanceTo(targetPos);
-    const lookDist = controls.target.distanceTo(targetLookAt);
-
-    if (posDist < 0.02 && lookDist < 0.02) {
+    if (rawProgress >= 1) {
       onTransitionEnd();
     }
   });
@@ -697,375 +1527,1037 @@ function CameraController({
   return null;
 }
 
-function DestinationInfoOverlay({ className }: { className?: string }) {
-  const { destinationId, route, startNavigation, stopNavigation } = useHospinav();
-  if (!destinationId) return null;
-  const destNode = NODES.get(destinationId);
-  if (!destNode) return null;
+function ResponsiveModelFraming({
+  hasUserInteracted,
+  routeActive,
+  controlsRef,
+  onResetTrigger,
+}: {
+  hasUserInteracted: boolean;
+  routeActive: boolean;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  onResetTrigger?: (fn: () => void) => void;
+}) {
+  const { camera, size } = useThree();
+  const initialFramedRef = useRef(false);
 
-  return (
-    <div className={cn("absolute right-3 bottom-3 z-20 flex max-w-xs flex-col gap-1.5 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 truncate">
-          <MapIcon className="size-4 text-blue-600 shrink-0" />
-          {destNode.name}
-        </span>
-        <Badge variant="secondary" className="text-[10px]">Floor {destNode.floorId}</Badge>
-      </div>
-      <p className="text-[11px] text-slate-600">
-        Block {destNode.block ?? "A"} • Room {destNode.room ?? "Main"}
-      </p>
-      {route && (
-        <div className="flex items-center justify-between text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-1 rounded">
-          <span>{route.distance} meters</span>
-          <span>{route.minutes} min walk</span>
-        </div>
-      )}
-      <div className="mt-1 flex items-center gap-2">
-        <Button size="sm" variant="default" className="h-7 text-xs flex-1 gap-1" onClick={() => startNavigation(destinationId)}>
-          <Navigation2 className="size-3" /> Navigate
-        </Button>
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => stopNavigation()}>
-          Clear
-        </Button>
-=======
-function useSceneFraming(mode: Mode, activeFloorIds: string[], cloudOffsets: Record<string, THREE.Vector3>) {
-  return useMemo(() => {
-    if (mode === "navigating" && activeFloorIds.length > 0) {
-      const box = new THREE.Box3();
-      activeFloorIds.forEach((id) => { const point = cloudOffsets[id]; if (point) box.expandByPoint(point); });
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      const radius = Math.max(size.length() / 2, 2.5);
-      return { target: center, position: new THREE.Vector3(center.x + radius * 1.6, center.y + radius * 1.2 + 1.4, center.z + radius * 1.6) };
-    }
-    const buildingHeight = FLOORS.length * FLOOR_GAP;
-    const radius = CLOUD_RADIUS_MAX + buildingHeight * 0.35;
-    return { target: new THREE.Vector3(0, 0, 0), position: new THREE.Vector3(radius * 1.05, radius * 0.8 + buildingHeight * 0.2, radius * 1.05) };
-  }, [mode, activeFloorIds, cloudOffsets]);
-}
+  const frameModel = useCallback(() => {
+    if (!controlsRef.current) return;
+    const controls = controlsRef.current;
 
-function CameraRig({ target, position, controlsRef }: { target: THREE.Vector3; position: THREE.Vector3; controlsRef: React.RefObject<OrbitControlsImpl> }) {
-  useFrame((state, delta) => {
-    state.camera.position.lerp(position, Math.min(1, delta * CAMERA_LERP));
-    if (controlsRef.current) {
-      controlsRef.current.target.lerp(target, Math.min(1, delta * CAMERA_LERP));
-      controlsRef.current.update();
+    // Building visual center
+    const targetCenter = new THREE.Vector3(0, 1.8, 0);
+
+    // Calculate optimal distance for perspective camera with fov 38
+    const fov = (camera as THREE.PerspectiveCamera).fov * (Math.PI / 180);
+    const aspect = size.width / Math.max(size.height, 1);
+
+    // Bounding footprint radius (~25.5m)
+    const radius = 25.5;
+    const distVertical = radius / Math.sin(fov / 2);
+    const distHorizontal = radius / (Math.sin(fov / 2) * Math.min(aspect, 1.45));
+    const optimalDist = Math.max(distVertical, distHorizontal) * 1.15;
+
+    // Balanced elevated isometric perspective looking at building center
+    const dir = new THREE.Vector3(1.0, 0.82, 1.0).normalize();
+    const optimalPos = new THREE.Vector3().copy(targetCenter).addScaledVector(dir, optimalDist);
+
+    camera.position.copy(optimalPos);
+    controls.target.copy(targetCenter);
+    controls.update();
+  }, [camera, size.width, size.height, controlsRef]);
+
+  // Expose frameModel to reset camera
+  useEffect(() => {
+    if (onResetTrigger) {
+      onResetTrigger(frameModel);
     }
-  });
+  }, [frameModel, onResetTrigger]);
+
+  // Frame on mount
+  useEffect(() => {
+    if (!initialFramedRef.current) {
+      initialFramedRef.current = true;
+      frameModel();
+    }
+  }, [frameModel]);
+
+  // Reframe on resize if user hasn't manually orbited or navigated
+  useEffect(() => {
+    if (!hasUserInteracted && !routeActive) {
+      frameModel();
+    }
+  }, [size.width, size.height, hasUserInteracted, routeActive, frameModel]);
+
   return null;
 }
 
-function ModelLabels({ mode }: { mode: Mode }) {
-  const { activeFloorId } = useHospinav();
-  const floor = floorById(activeFloorId);
+function ControlsInteractivity({
+  onUserInteract,
+}: {
+  onUserInteract: () => void;
+}) {
+  const { controls } = useThree();
+  useEffect(() => {
+    if (!controls) return;
+    const ctrl = controls as unknown as OrbitControlsImpl;
+    const handleStart = () => {
+      onUserInteract();
+    };
+    ctrl.addEventListener("start", handleStart);
+    return () => {
+      ctrl.removeEventListener("start", handleStart);
+    };
+  }, [controls, onUserInteract]);
 
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute left-3 bottom-3 rounded-md border border-blue-200 bg-white/85 px-2 py-1 text-[10px] font-semibold tracking-[0.14em] text-blue-700 backdrop-blur">
-        {mode === "navigating" ? floor.name.toUpperCase() : "EXTERIOR OVERVIEW"}
->>>>>>> origin/main
-      </div>
-    </div>
-  );
+  return null;
 }
 
-export function Hospital3DModel({ className }: { className?: string }) {
-  const controlsRef = useRef<OrbitControlsImpl>(null);
-<<<<<<< HEAD
-  const { route, layers, toggleLayer, activeFloorId, currentNodeId, destinationId, simIndex, simRunning } = useHospinav();
+// ==========================================
+// 8. MAIN HOSPITAL 3D EXPLORER COMPONENT
+// ==========================================
 
-  const [followRoute, setFollowRoute] = useState(false);
+export function Hospital3DModel({ className }: { className?: string }) {
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const resetFramingRef = useRef<(() => void) | null>(null);
+  const {
+    route,
+    activeFloorId,
+    setActiveFloorId,
+    currentNodeId,
+    destinationId,
+    startNavigation,
+    stopNavigation,
+    selectedSpaceId,
+    selectSpace,
+    closures,
+    layers,
+    toggleLayer,
+    simRunning,
+    setSimRunning,
+    simIndex,
+    setSimIndex,
+    playbackSpeed,
+    navProgressDistance,
+    setNavProgressDistance,
+    hasArrived,
+    setHasArrived,
+    restartRoute,
+    deviceLocation,
+    locationStatus,
+    isLocationStale,
+    requestDeviceLocation,
+    isLiveMode,
+    updateNavigationProgress,
+    navigationSessionId,
+    navigationStatus,
+    distanceTravelled,
+    distanceRemaining,
+    activeStepIndex,
+    activeStep,
+    avatar3DCoords,
+    accessibility,
+  } = useHospinav();
+
+  // Developer Diagnostic HUD State & Shortcut Listener (Ctrl+Shift+D)
+  const [showDiagnostics, setShowDiagnostics] = useState<boolean>(false);
+  const [speechState, setSpeechState] = useState<SpeechState>("IDLE");
+
+  useEffect(() => {
+    return SpeechManager.subscribe((state) => {
+      setSpeechState(state);
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d")) {
+        e.preventDefault();
+        setShowDiagnostics((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // Visual & Inspection Modes
+  const [viewMode, setViewMode] = useState<"assembled" | "exploded" | "solo">("assembled");
+  const [explodedSpacing, setExplodedSpacing] = useState<number>(1.85);
+  const [roofMode, setRoofMode] = useState<"visible" | "faded" | "hidden">("visible");
+  const [glassMode, setGlassMode] = useState<"tinted" | "transparent" | "hidden">("tinted");
+
+  // Navigation Follow State & Camera Walking View
+  const [followMode, setFollowMode] = useState<boolean>(true);
+  const [userInteracting, setUserInteracting] = useState<boolean>(false);
+  const [cameraNavMode, setCameraNavMode] = useState<NavViewMode>("avatar");
+  const [isTransitioningVertical, setIsTransitioningVertical] = useState<boolean>(false);
+  const [walkerY, setWalkerY] = useState<number>(0);
+
+  // Camera Animation State (for smooth overview and my-location glides)
   const [targetPos, setTargetPos] = useState<THREE.Vector3 | null>(null);
   const [targetLookAt, setTargetLookAt] = useState<THREE.Vector3 | null>(null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [isAnimatingCamera, setIsAnimatingCamera] = useState<boolean>(false);
 
-  const activeFloorIds = useMemo(
-    () => (route ? Array.from(new Set(route.nodes.map((node) => node.floorId))) : []),
-    [route],
-  );
+  // Animated Floor Y Positions
+  const currentFloorYRef = useRef<number[]>([0, 4.4, 8.8, 13.2]);
+  const [, setRerenderTick] = useState(0);
 
-  // Default Overview Camera position
-  const defaultPos = useMemo(() => new THREE.Vector3(10, 9, 11), []);
-  const defaultLookAt = useMemo(() => new THREE.Vector3(0, 0, 0), []);
+  // Calculate target Y positions for each floor
+  const targetFloorYList = useMemo(() => {
+    return FLOORS.map((floor) => {
+      if (viewMode === "solo") {
+        const activeFloor = FLOORS.find((f) => f.id === activeFloorId) ?? FLOORS[0]!;
+        return (floor.level - activeFloor.level) * 16;
+      }
+      if (viewMode === "exploded" || isTransitioningVertical) {
+        return (floor.level - FLOOR_CENTER) * (FLOOR_HEIGHT_BASE * (isTransitioningVertical ? 1.75 : explodedSpacing));
+      }
+      return (floor.level - FLOOR_CENTER) * FLOOR_HEIGHT_BASE;
+    });
+  }, [viewMode, explodedSpacing, activeFloorId, isTransitioningVertical]);
 
-  // Handle camera transition completion
-  const handleTransitionEnd = useCallback(() => {
-    setIsAnimating(false);
-  }, []);
-
-  // When user starts dragging/interacting via OrbitControls, CANCEL any programmatic lerping immediately!
+  // Smooth floor Y transition (only animates when target positions change)
   useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+    let animId: number;
+    let lastTime = performance.now();
 
-    const onStart = () => {
-      setIsAnimating(false); // Stop programmatic lerp so manual user drag persists 100%!
+    const loop = (currentTime: number) => {
+      const deltaSec = Math.min((currentTime - lastTime) / 1000, 0.1);
+      lastTime = currentTime;
+
+      let floorChanged = false;
+      for (let i = 0; i < 4; i++) {
+        const target = targetFloorYList[i] ?? 0;
+        const current = currentFloorYRef.current[i] ?? 0;
+        if (Math.abs(target - current) > 0.01) {
+          currentFloorYRef.current[i] = THREE.MathUtils.lerp(current, target, deltaSec * 6.0);
+          floorChanged = true;
+        }
+      }
+      if (floorChanged) {
+        setRerenderTick((t) => t + 1);
+        animId = requestAnimationFrame(loop);
+      }
     };
 
-    controls.addEventListener("start", onStart);
-    return () => {
-      controls.removeEventListener("start", onStart);
-    };
-  }, []);
+    animId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animId);
+  }, [targetFloorYList]);
 
-  // Smooth Focus Actions
-  const triggerFocus = useCallback((pos: THREE.Vector3, lookAt: THREE.Vector3) => {
+  // Compute polyline path metrics from active route with stable floor coordinates
+  const pathMetrics = useMemo(() => {
+    if (!route || route.nodes.length < 2) return null;
+
+    const points: [number, number, number][] = [];
+    const nodeFloorIds: string[] = [];
+    const nodeLevels: number[] = [];
+    const distances: number[] = [0];
+    let total = 0;
+
+    for (let i = 0; i < route.nodes.length; i++) {
+      const node = route.nodes[i]!;
+      const x = modelX(node.x);
+      const z = modelZ(node.y);
+      const level = node.level;
+      // Fixed assembled building floor coordinates (0, 4.4, 8.8, 13.2)
+      const y = (level - FLOOR_CENTER) * FLOOR_HEIGHT_BASE;
+
+      // Handle duplicate points and zero-length segments
+      if (points.length > 0) {
+        const prev = points[points.length - 1]!;
+        const d = Math.hypot(x - prev[0], y - prev[1], z - prev[2]);
+        if (d < 0.001) {
+          // Skip duplicate consecutive points / zero-length segments
+          continue;
+        }
+        total += d;
+        distances.push(total);
+      }
+      points.push([x, y, z]);
+      nodeFloorIds.push(node.floorId);
+      nodeLevels.push(node.level);
+    }
+
+    if (points.length < 2) return null;
+
+    return { points, distances, total, nodeFloorIds, nodeLevels };
+  }, [route]);
+
+  // Compute idle world coordinates (when not actively walking along a route)
+  const idleCoords = useMemo(() => {
+    if (isLiveMode && deviceLocation?.campusCoords) {
+      const cx = modelX(deviceLocation.campusCoords.x);
+      const cz = modelZ(deviceLocation.campusCoords.y);
+      const cy = targetFloorYList[0] ?? 0;
+      return [cx, cy, cz] as [number, number, number];
+    }
+    const node = NODES.get(currentNodeId);
+    if (node) {
+      const cx = modelX(node.x);
+      const cz = modelZ(node.y);
+      const cy = targetFloorYList[node.level] ?? 0;
+      return [cx, cy, cz] as [number, number, number];
+    }
+    return [0, 0, 0] as [number, number, number];
+  }, [currentNodeId, isLiveMode, deviceLocation, targetFloorYList]);
+
+  // When route starts or changes, assemble building & engage follow mode
+  useEffect(() => {
+    if (route) {
+      if (viewMode === "exploded") {
+        setViewMode("assembled");
+      }
+      setFollowMode(true);
+      setUserInteracting(false);
+    } else {
+      setFollowMode(false);
+    }
+  }, [route, viewMode]);
+
+  // When simRunning starts, ensure camera follows
+  useEffect(() => {
+    if (simRunning) {
+      setFollowMode(true);
+      setUserInteracting(false);
+    }
+  }, [simRunning]);
+
+  // Smooth camera glide trigger
+  const triggerCameraGlide = useCallback((pos: THREE.Vector3, lookAt: THREE.Vector3) => {
     setTargetPos(pos);
     setTargetLookAt(lookAt);
-    setIsAnimating(true);
+    setIsAnimatingCamera(true);
   }, []);
 
-  // Reset View to default perspective
-  const handleResetView = useCallback(() => {
-    triggerFocus(defaultPos, defaultLookAt);
-  }, [triggerFocus, defaultPos, defaultLookAt]);
+  // Default overview position using dynamic framed camera
+  const handleResetCamera = useCallback(() => {
+    setUserInteracting(false);
+    setFollowMode(false);
+    if (resetFramingRef.current) {
+      resetFramingRef.current();
+    } else {
+      triggerCameraGlide(new THREE.Vector3(26, 24, 26), new THREE.Vector3(0, 1.8, 0));
+    }
+  }, [triggerCameraGlide]);
 
-  // Focus My Location
+  // Focus My Location: smooth focus glide, then fully restore orbit controls
   const handleFocusMyLocation = useCallback(() => {
-    const startNode = NODES.get(currentNodeId);
-    if (!startNode) return;
-    const x = modelX(startNode.x);
-    const z = modelZ(startNode.y);
-    const y = floorY(floorById(startNode.floorId).level);
-    triggerFocus(new THREE.Vector3(x + 4, y + 4.5, z + 5), new THREE.Vector3(x, y, z));
-  }, [currentNodeId, triggerFocus]);
+    setUserInteracting(false);
 
-  // Focus Route
-  const handleFocusRoute = useCallback(() => {
-    if (!route || route.nodes.length === 0) return;
-    const box = new THREE.Box3();
-    route.nodes.forEach((n) => {
-      box.expandByPoint(new THREE.Vector3(modelX(n.x), floorY(floorById(n.floorId).level), modelZ(n.y)));
-    });
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const rad = Math.max(size.length() / 2, 3);
-    triggerFocus(
-      new THREE.Vector3(center.x + rad * 1.2, center.y + rad * 1.1 + 1, center.z + rad * 1.2),
-      center,
-    );
-  }, [route, triggerFocus]);
+    let targetX = 0;
+    let targetY = 0;
+    let targetZ = 0;
+    let targetFloor = activeFloorId;
 
-  // Handle Destination Focus
-  useEffect(() => {
-    if (!destinationId) return;
-    const destNode = NODES.get(destinationId);
-    if (!destNode) return;
-    const x = modelX(destNode.x);
-    const z = modelZ(destNode.y);
-    const y = floorY(floorById(destNode.floorId).level);
-    triggerFocus(new THREE.Vector3(x + 3.5, y + 4, z + 4), new THREE.Vector3(x, y, z));
-  }, [destinationId, triggerFocus]);
+    if (isLiveMode && deviceLocation?.campusCoords) {
+      targetX = modelX(deviceLocation.campusCoords.x);
+      targetZ = modelZ(deviceLocation.campusCoords.y);
+      targetY = currentFloorYRef.current[0] ?? 0;
+      targetFloor = "G";
+    } else {
+      const node = NODES.get(currentNodeId);
+      if (node) {
+        targetX = modelX(node.x);
+        targetZ = modelZ(node.y);
+        targetY = currentFloorYRef.current[node.level] ?? 0;
+        targetFloor = node.floorId;
+      }
+    }
 
-  // Follow Route during simulation if enabled
-  useEffect(() => {
-    if (!followRoute || !simRunning || !route) return;
-    const walker = route.nodes[Math.min(simIndex, route.nodes.length - 1)];
-    if (!walker) return;
-    const x = modelX(walker.x);
-    const z = modelZ(walker.y);
-    const y = floorY(floorById(walker.floorId).level);
-    triggerFocus(new THREE.Vector3(x + 3, y + 3.5, z + 3.5), new THREE.Vector3(x, y, z));
-  }, [simIndex, simRunning, route, followRoute, triggerFocus]);
+    if (targetFloor !== activeFloorId) {
+      setActiveFloorId(targetFloor);
+    }
 
-  // Zoom In / Out
-  const handleZoomIn = () => {
-    if (!controlsRef.current) return;
-    const controls = controlsRef.current;
-    const dir = new THREE.Vector3().subVectors(controls.object.position, controls.target).multiplyScalar(0.8);
-    triggerFocus(new THREE.Vector3().addVectors(controls.target, dir), controls.target.clone());
-  };
+    if (route) {
+      // During active navigation, re-engage follow mode
+      setFollowMode(true);
+      return;
+    }
 
-  const handleZoomOut = () => {
-    if (!controlsRef.current) return;
-    const controls = controlsRef.current;
-    const dir = new THREE.Vector3().subVectors(controls.object.position, controls.target).multiplyScalar(1.25);
-    triggerFocus(new THREE.Vector3().addVectors(controls.target, dir), controls.target.clone());
-  };
+    // Set follow mode during glide so camera centers on location;
+    // onTransitionEnd will set isAnimatingCamera(false) AND setFollowMode(false)
+    // so orbit, pan, and zoom are 100% unrestricted afterward!
+    setFollowMode(true);
+
+    if (cameraNavMode === "eye") {
+      triggerCameraGlide(
+        new THREE.Vector3(targetX, targetY + 1.55, targetZ),
+        new THREE.Vector3(targetX + 4.5, targetY + 1.5, targetZ)
+      );
+    } else if (cameraNavMode === "avatar") {
+      triggerCameraGlide(
+        new THREE.Vector3(targetX - 2.8, targetY + 2.0, targetZ - 2.8),
+        new THREE.Vector3(targetX, targetY + 1.2, targetZ)
+      );
+    } else {
+      triggerCameraGlide(
+        new THREE.Vector3(targetX + 16, targetY + 14, targetZ + 16),
+        new THREE.Vector3(targetX, targetY + 0.6, targetZ)
+      );
+    }
+  }, [
+    route,
+    cameraNavMode,
+    isLiveMode,
+    deviceLocation,
+    currentNodeId,
+    activeFloorId,
+    setActiveFloorId,
+    triggerCameraGlide,
+  ]);
+
+  // Resume camera follow
+  const handleResumeFollow = useCallback(() => {
+    setUserInteracting(false);
+    setFollowMode(true);
+  }, []);
+
+  const startNode = useMemo(() => NODES.get(currentNodeId), [currentNodeId]);
+  const destNode = useMemo(() => (destinationId ? NODES.get(destinationId) : null), [destinationId]);
 
   return (
-    <div className={cn("hospital-3d-model relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-sky-50 to-slate-100 shadow-sm", className)}>
-=======
-  const { route } = useHospinav();
-  const [manualView, setManualView] = useState<ManualView>("auto");
-  const mode: Mode = manualView === "auto" ? (route ? "navigating" : "idle") : manualView;
-  const cloudOffsets = useCloudOffsets();
-  const activeFloorIds = useMemo(() => route ? Array.from(new Set(route.nodes.map((node) => node.floorId))) : [], [route]);
-  const framing = useSceneFraming(mode, activeFloorIds, cloudOffsets);
-
-  return (
-    <div className={cn("hospital-3d-model relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-sky-50 to-blue-100", className)}>
->>>>>>> origin/main
+    <div
+      className={cn(
+        "hospital-3d-model relative overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F6FC] shadow-sm select-none",
+        className,
+      )}
+      onPointerDown={() => {
+        if (isAnimatingCamera) {
+          setIsAnimatingCamera(false);
+          setFollowMode(false);
+        }
+      }}
+      onWheel={() => {
+        if (isAnimatingCamera) {
+          setIsAnimatingCamera(false);
+          setFollowMode(false);
+        }
+      }}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
-        gl={{ alpha: true }}
+        gl={{ alpha: true, antialias: true, powerPreference: "high-performance" }}
         style={{ width: "100%", height: "100%" }}
-<<<<<<< HEAD
-        camera={{ position: [defaultPos.x, defaultPos.y, defaultPos.z], fov: 42 }}
+        camera={{ position: [32, 28, 32], fov: 38 }}
+        onCreated={({ scene }) => {
+          scene.background = new THREE.Color(PALETTE.bg);
+        }}
       >
-        <HospitalScene activeFloorIds={activeFloorIds} />
-        <CameraController
+        {/* Soft daylight illumination */}
+        <ambientLight intensity={0.65} color="#FFFFFF" />
+        <hemisphereLight args={["#E0F2FE", "#E2E8F0", 0.55]} />
+        <directionalLight
+          castShadow
+          position={[24, 36, 18]}
+          intensity={1.2}
+          shadow-mapSize={[2048, 2048]}
+          color="#FFFFFF"
+        />
+        <directionalLight position={[-16, 18, -16]} intensity={0.35} color="#DBEAFE" />
+
+        {/* Campus Environment & Approach Roads */}
+        <CampusEnvironment baseY={currentFloorYRef.current[0] ?? 0} />
+
+        {/* Building Exterior Glass Façade (hidden during navigation to eliminate corridor obstruction) */}
+        {!route && (
+          <BuildingShell
+            floorYList={currentFloorYRef.current}
+            glassMode={glassMode}
+          />
+        )}
+
+        {/* Roof Structure (hidden during navigation to prevent overhead obstruction) */}
+        {!route && roofMode !== "hidden" && (
+          <RoofCanopy
+            roofY={(currentFloorYRef.current[3] ?? 13.2) + 3.6}
+            roofMode={roofMode}
+          />
+        )}
+
+        {/* Vertical Elevator Shaft and Moving Cabin */}
+        <VerticalElevatorShaft
+          baseY={currentFloorYRef.current[0] ?? 0}
+          topY={currentFloorYRef.current[3] ?? 13.2}
+          walkerFloorY={walkerY}
+          isMovingVertical={isTransitioningVertical}
+        />
+
+        {/* Four Occupied Hospital Floors with Rigid Local Hierarchy */}
+        {FLOORS.map((floor) => {
+          const floorY = currentFloorYRef.current[floor.level] ?? 0;
+          const isSolo = viewMode === "solo";
+          const isActive = floor.id === activeFloorId;
+          const isVisible = !isSolo || isActive;
+
+          if (!isVisible) return null;
+
+          // During route navigation, cut away floors above active floor to keep corridor visible
+          const activeFloor = FLOORS.find((f) => f.id === activeFloorId) ?? FLOORS[0]!;
+          if (route && floor.level > activeFloor.level) return null;
+
+          return (
+            <group
+              key={floor.id}
+              name={`floor-group-${floor.id}`}
+              position={[0, floorY, 0]}
+            >
+              {/* Floor Slab */}
+              <mesh position={[0, 0, 0]} receiveShadow>
+                <boxGeometry
+                  args={[
+                    (RING.x2 - RING.x1) * SCALE,
+                    FLOOR_THICKNESS,
+                    (RING.yBottom - RING.yTop) * SCALE,
+                  ]}
+                />
+                <meshStandardMaterial
+                  color={isActive ? PALETTE.floorSlabActive : PALETTE.floorSlab}
+                  roughness={0.7}
+                />
+                <Edges
+                  color={isActive ? PALETTE.floorSlabActiveEdge : PALETTE.floorSlabEdge}
+                  linewidth={isActive ? 2 : 1}
+                />
+              </mesh>
+
+              {/* North Walkable Corridor Floor Slab (3.6m Wide) */}
+              <mesh
+                position={[
+                  modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2),
+                  FLOOR_THICKNESS / 2 + 0.01,
+                  modelZ(222),
+                ]}
+              >
+                <boxGeometry
+                  args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.02, 75 * SCALE]}
+                />
+                <meshStandardMaterial color={PALETTE.corridor} roughness={0.6} />
+              </mesh>
+
+              {/* North Corridor Wayfinding Guideline */}
+              <mesh
+                position={[
+                  modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2),
+                  FLOOR_THICKNESS / 2 + 0.022,
+                  modelZ(222),
+                ]}
+              >
+                <boxGeometry
+                  args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.01, 0.1]}
+                />
+                <meshBasicMaterial color={PALETTE.corridorStripe} />
+              </mesh>
+
+              {/* South Walkable Corridor Floor Slab (3.6m Wide) */}
+              <mesh
+                position={[
+                  modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2),
+                  FLOOR_THICKNESS / 2 + 0.01,
+                  modelZ(378),
+                ]}
+              >
+                <boxGeometry
+                  args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.02, 75 * SCALE]}
+                />
+                <meshStandardMaterial color={PALETTE.corridor} roughness={0.6} />
+              </mesh>
+
+              {/* South Corridor Wayfinding Guideline */}
+              <mesh
+                position={[
+                  modelX((CORRIDOR.x1 + CORRIDOR.x2) / 2),
+                  FLOOR_THICKNESS / 2 + 0.022,
+                  modelZ(378),
+                ]}
+              >
+                <boxGeometry
+                  args={[(CORRIDOR.x2 - CORRIDOR.x1) * SCALE, 0.01, 0.1]}
+                />
+                <meshBasicMaterial color={PALETTE.corridorStripe} />
+              </mesh>
+
+              {/* Wide Cross-Corridors Linking North & South Wings */}
+              {[
+                { cx: 85, cw: 50 },
+                { cx: 215, cw: 70 },
+                { cx: 545, cw: 70 },
+                { cx: 700, cw: 80 },
+                { cx: 900, cw: 60 },
+              ].map((cross) => (
+                <mesh
+                  key={`cross-floor-${cross.cx}`}
+                  position={[
+                    modelX(cross.cx),
+                    FLOOR_THICKNESS / 2 + 0.01,
+                    modelZ(300),
+                  ]}
+                >
+                  <boxGeometry args={[cross.cw * SCALE, 0.02, 80 * SCALE]} />
+                  <meshStandardMaterial color={PALETTE.corridor} roughness={0.6} />
+                </mesh>
+              ))}
+
+              {/* Modern Hospital Corridor Ceiling Lights */}
+              <CorridorCeilingLights />
+
+              {/* Wayfinding Directional Signboards at Key Corridor Intersections */}
+              <CorridorWayfindingSign position={[modelX(215), 2.15, modelZ(222)]} />
+              <CorridorWayfindingSign position={[modelX(215), 2.15, modelZ(378)]} />
+              <CorridorWayfindingSign position={[modelX(700), 2.15, modelZ(222)]} />
+              <CorridorWayfindingSign position={[modelX(700), 2.15, modelZ(378)]} />
+
+              {/* Spaces and Room Divisions */}
+              {floor.spaces.map((space) => {
+                let layerVisible = true;
+                if (space.type === "department" && !layers.departments) layerVisible = false;
+                if (space.type === "emergency" && !layers.emergency) layerVisible = false;
+                if (["toilet", "cafeteria", "waiting", "pharmacy", "reception", "lab", "radiology", "billing"].includes(space.type) && !layers.facilities) layerVisible = false;
+                if (["lift", "stairs", "ramp", "aed", "firstaid", "exit"].includes(space.type) && !layers.services) layerVisible = false;
+
+                return (
+                  <SpaceBlock
+                    key={space.id}
+                    space={space}
+                    status={closures[`n-${floor.id}-${space.id}`] ?? "open"}
+                    selected={isActive && selectedSpaceId === space.id}
+                    onSelect={() => {
+                      if (isActive) selectSpace(selectedSpaceId === space.id ? null : space.id);
+                    }}
+                    visibleLayer={layerVisible}
+                  />
+                );
+              })}
+
+              {/* Floor-Local Route Line Segments (Locked to this floor group) */}
+              {route && (
+                <group position={[0, FLOOR_THICKNESS / 2 + 0.05, 0]}>
+                  {route.edges.map((edge) => {
+                    const from = route.nodes.find((n) => n.id === edge.source);
+                    const to = route.nodes.find((n) => n.id === edge.destination);
+                    if (!from || !to || from.floorId !== floor.id || to.floorId !== floor.id) return null;
+
+                    const p1: [number, number, number] = [modelX(from.x), 0, modelZ(from.y)];
+                    const p2: [number, number, number] = [modelX(to.x), 0, modelZ(to.y)];
+
+                    return (
+                      <group key={`route-edge-${edge.id}`}>
+                        <Line points={[p1, p2]} color="#FFFFFF" lineWidth={8} transparent opacity={0.9} />
+                        <Line points={[p1, p2]} color={PALETTE.routePrimary} lineWidth={5} />
+                      </group>
+                    );
+                  })}
+                </group>
+              )}
+
+              {/* Destination Beacon on this Floor */}
+              {destNode && destNode.floorId === floor.id && (
+                <group position={[modelX(destNode.x), FLOOR_THICKNESS / 2 + 0.1, modelZ(destNode.y)]}>
+                  <mesh position={[0, 0.8, 0]}>
+                    <cylinderGeometry args={[0.03, 0.22, 1.6, 16]} />
+                    <meshBasicMaterial color="#2563EB" transparent opacity={0.4} side={THREE.DoubleSide} />
+                  </mesh>
+                  <mesh position={[0, 1.6, 0]}>
+                    <sphereGeometry args={[0.15, 16, 16]} />
+                    <meshStandardMaterial color="#2563EB" emissive="#60A5FA" emissiveIntensity={1.8} />
+                  </mesh>
+                </group>
+              )}
+            </group>
+          );
+        })}
+
+        {/* Real Continuous Movement Walker & In-Canvas Camera Tracking */}
+        <NavigationSceneController
+          pathMetrics={pathMetrics}
+          floorYList={currentFloorYRef.current}
+          simRunning={simRunning}
+          setSimRunning={setSimRunning}
+          playbackSpeed={playbackSpeed}
+          followMode={followMode}
+          userInteracting={userInteracting}
+          controlsRef={controlsRef}
+          activeFloorId={activeFloorId}
+          setActiveFloorId={setActiveFloorId}
+          simIndex={simIndex}
+          setSimIndex={setSimIndex}
+          routeStepsLength={route?.steps.length ?? 0}
+          idleCoords={idleCoords}
+          isNavigating={Boolean(route)}
+          isStale={isLocationStale}
+          navProgressDistance={navProgressDistance}
+          setNavProgressDistance={setNavProgressDistance}
+          hasArrived={hasArrived}
+          setHasArrived={setHasArrived}
+          cameraNavMode={cameraNavMode}
+          isLiveMode={isLiveMode}
+          locationStatus={locationStatus}
+          setIsTransitioningVertical={setIsTransitioningVertical}
+          setWalkerY={setWalkerY}
+          updateNavigationProgress={updateNavigationProgress}
+        />
+
+        {/* Camera Transition Controller */}
+        <SceneCameraController
           targetPos={targetPos}
           targetLookAt={targetLookAt}
-          isAnimating={isAnimating}
-          onTransitionEnd={handleTransitionEnd}
+          isAnimating={isAnimatingCamera}
+          onTransitionEnd={() => {
+            setIsAnimatingCamera(false);
+            setFollowMode(false);
+          }}
           controlsRef={controlsRef}
         />
+
+        {/* Responsive Model Framing for Viewport */}
+        <ResponsiveModelFraming
+          hasUserInteracted={userInteracting}
+          routeActive={Boolean(route)}
+          controlsRef={controlsRef}
+          onResetTrigger={(fn) => {
+            resetFramingRef.current = fn;
+          }}
+        />
+
+        {/* User Interaction Detector (Restores OrbitControls immediately upon drag/orbit) */}
+        <ControlsInteractivity
+          onUserInteract={() => {
+            setUserInteracting(true);
+            setIsAnimatingCamera(false);
+            setFollowMode(false);
+          }}
+        />
+
+        {/* Orbit Controls with User Interaction Detection */}
         <OrbitControls
-          ref={controlsRef}
+          ref={controlsRef as any}
           makeDefault
           enableDamping
           dampingFactor={0.08}
-          minDistance={2}
-          maxDistance={35}
+          minDistance={5}
+          maxDistance={120}
           minPolarAngle={Math.PI * 0.05}
-          maxPolarAngle={Math.PI * 0.48} // Prevents camera going upside-down below ground!
+          maxPolarAngle={Math.PI * 0.47}
+          enablePan
+          autoRotate={false}
         />
       </Canvas>
 
-      {/* Top Left View Controls (Positioned adjacent to FloorSwitcher at left-16 to avoid any overlap) */}
-      <div className="absolute left-16 top-3 flex flex-wrap gap-1.5 z-20">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5 bg-white/90 backdrop-blur"
-          onClick={handleFocusMyLocation}
-          title="Focus My Location"
-        >
-          <LocateFixed className="size-3.5 text-blue-600" />
-          My Location
-        </Button>
-
-        {route && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5 bg-white/90 backdrop-blur"
-            onClick={handleFocusRoute}
-            title="Focus Active Route"
-          >
-            <Crosshair className="size-3.5 text-blue-600" />
-            Focus Route
-          </Button>
-        )}
-
-        {/* Map Layers Toggle Popover */}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="gap-1.5 bg-white/90 backdrop-blur">
-              <Filter className="size-3.5 text-slate-600" />
-              Layers
+      {/* COORDINATED TOP CONTROL BAR (Prevents overlap on constrained viewports) */}
+      <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        {/* LEFT GROUP: Navigation Views, Building Modes, My Location */}
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 p-1.5 shadow-sm backdrop-blur pointer-events-auto">
+          {/* Navigation View Modes Toggle */}
+          <div className="flex items-center gap-1 bg-slate-100/90 p-0.5 rounded-lg border border-slate-200/70">
+            <Button
+              size="sm"
+              variant={cameraNavMode === "eye" ? "default" : "ghost"}
+              className={cn(
+                "h-7 text-xs font-semibold px-2.5 gap-1.5 transition-all",
+                cameraNavMode === "eye"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-700 hover:text-blue-600 hover:bg-white/60"
+              )}
+              onClick={() => {
+                setCameraNavMode("eye");
+                setFollowMode(true);
+                setUserInteracting(false);
+              }}
+              title="First-Person Eye-Level Walking View"
+            >
+              <Eye className="size-3.5" />
+              Eye View
             </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-56 p-3">
-            <p className="mb-2 text-xs font-semibold text-slate-700">Map Layers</p>
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2">
-                <Checkbox id="layer-depts" checked={layers.departments} onCheckedChange={() => toggleLayer("departments")} />
-                <Label htmlFor="layer-depts" className="text-xs">Departments & Care</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox id="layer-fac" checked={layers.facilities} onCheckedChange={() => toggleLayer("facilities")} />
-                <Label htmlFor="layer-fac" className="text-xs">Facilities & Services</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox id="layer-emerg" checked={layers.emergency} onCheckedChange={() => toggleLayer("emergency")} />
-                <Label htmlFor="layer-emerg" className="text-xs">Emergency Units</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox id="layer-serv" checked={layers.services} onCheckedChange={() => toggleLayer("services")} />
-                <Label htmlFor="layer-serv" className="text-xs">Lifts & Escalators</Label>
-              </div>
+
+            <Button
+              size="sm"
+              variant={cameraNavMode === "avatar" ? "default" : "ghost"}
+              className={cn(
+                "h-7 text-xs font-semibold px-2.5 gap-1.5 transition-all",
+                cameraNavMode === "avatar"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-700 hover:text-blue-600 hover:bg-white/60"
+              )}
+              onClick={() => {
+                setCameraNavMode("avatar");
+                setFollowMode(true);
+                setUserInteracting(false);
+              }}
+              title="Third-Person Animated Avatar Follow View"
+            >
+              <Footprints className="size-3.5" />
+              Avatar View
+            </Button>
+
+            <Button
+              size="sm"
+              variant={cameraNavMode === "overview" ? "default" : "ghost"}
+              className={cn(
+                "h-7 text-xs font-semibold px-2.5 gap-1.5 transition-all",
+                cameraNavMode === "overview"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-700 hover:text-blue-600 hover:bg-white/60"
+              )}
+              onClick={() => {
+                setCameraNavMode("overview");
+                setFollowMode(false);
+                setUserInteracting(false);
+                handleResetCamera();
+              }}
+              title="Overview 3D Building Perspective"
+            >
+              <Building2 className="size-3.5" />
+              Overview
+            </Button>
+          </div>
+
+          {/* Building Structure Modes (when in Overview or no active route) */}
+          {(cameraNavMode === "overview" || !route) && (
+            <div className="flex items-center gap-1 pl-1 border-l border-slate-200">
+              <Button
+                size="sm"
+                variant={viewMode === "assembled" ? "default" : "ghost"}
+                className="h-7 text-xs font-semibold px-2"
+                onClick={() => setViewMode("assembled")}
+                title="Assembled Building View"
+              >
+                Assembled
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === "exploded" ? "default" : "ghost"}
+                className="h-7 text-xs font-semibold px-2"
+                onClick={() => setViewMode("exploded")}
+                title="Exploded Floor View"
+              >
+                Exploded
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === "solo" ? "default" : "ghost"}
+                className="h-7 text-xs font-semibold px-2"
+                onClick={() => setViewMode("solo")}
+                title="Single Floor Focus View"
+              >
+                Solo Floor
+              </Button>
             </div>
-          </PopoverContent>
-        </Popover>
-      </div>
+          )}
 
-      {/* Right Side Compact Control Cluster */}
-      <div className="absolute right-3 top-3 flex flex-col gap-1.5 z-10">
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          title="Zoom In"
-          className="size-8 bg-white/90 shadow-md backdrop-blur hover:bg-white"
-          onClick={handleZoomIn}
-        >
-          <Plus className="size-4 text-slate-700" />
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          title="Zoom Out"
-          className="size-8 bg-white/90 shadow-md backdrop-blur hover:bg-white"
-          onClick={handleZoomOut}
-        >
-          <Minus className="size-4 text-slate-700" />
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
-          title="Reset View"
-          aria-label="Reset View"
-          className="size-8 bg-white/90 shadow-md backdrop-blur hover:bg-white"
-          onClick={handleResetView}
-        >
-          <RotateCcw className="size-4 text-slate-700" />
-        </Button>
-        {route && (
+          <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+          {/* MY LOCATION BUTTON */}
           <Button
-            type="button"
-            variant={followRoute ? "default" : "secondary"}
-            size="icon"
-            title={followRoute ? "Disable Camera Follow" : "Follow Walking Simulation"}
-            className="size-8 shadow-md backdrop-blur"
-            onClick={() => setFollowRoute(!followRoute)}
+            size="sm"
+            variant="outline"
+            className={cn(
+              "h-7 text-xs font-semibold px-2.5 gap-1.5 transition-colors",
+              isAnimatingCamera
+                ? "bg-blue-600 text-white border-blue-600"
+                : "bg-white/95 text-slate-700 hover:text-blue-600 hover:border-blue-300"
+            )}
+            onClick={handleFocusMyLocation}
+            title="Center view on user position"
           >
-            <Navigation2 className="size-4" />
+            <LocateFixed className="size-3.5" />
+            My Location
           </Button>
-        )}
+
+          {viewMode === "exploded" && (cameraNavMode === "overview" || !route) && (
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+              <span className="text-[11px] font-medium text-slate-500">Spacing</span>
+              <Slider
+                value={[explodedSpacing]}
+                min={1.2}
+                max={2.6}
+                step={0.1}
+                className="w-20"
+                onValueChange={([val]) => val && setExplodedSpacing(val)}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT GROUP: Roof, Glass, Zoom, Reset */}
+        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 p-1.5 shadow-sm backdrop-blur pointer-events-auto ml-auto">
+          {/* Roof Toggle */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2 gap-1 text-slate-700"
+            onClick={() =>
+              setRoofMode((prev) => (prev === "visible" ? "faded" : prev === "faded" ? "hidden" : "visible"))
+            }
+            title="Toggle Roof Visibility"
+          >
+            Roof: <span className="font-bold capitalize">{roofMode}</span>
+          </Button>
+
+          {/* Façade Glass Toggle */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2 gap-1 text-slate-700"
+            onClick={() =>
+              setGlassMode((prev) => (prev === "tinted" ? "transparent" : prev === "transparent" ? "hidden" : "tinted"))
+            }
+            title="Toggle Façade Glass"
+          >
+            Glass: <span className="font-bold capitalize">{glassMode}</span>
+          </Button>
+
+          {/* Zoom In / Out / Reset */}
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 text-slate-700 hover:bg-slate-100"
+            onClick={() => {
+              if (!controlsRef.current) return;
+              setUserInteracting(true);
+              const c = controlsRef.current;
+              const offset = new THREE.Vector3().subVectors(c.object.position, c.target);
+              c.object.position.copy(c.target).add(offset.multiplyScalar(0.8));
+              c.update();
+            }}
+            title="Zoom In"
+          >
+            <Plus className="size-3.5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 text-slate-700 hover:bg-slate-100"
+            onClick={() => {
+              if (!controlsRef.current) return;
+              setUserInteracting(true);
+              const c = controlsRef.current;
+              const offset = new THREE.Vector3().subVectors(c.object.position, c.target);
+              c.object.position.copy(c.target).add(offset.multiplyScalar(1.25));
+              c.update();
+            }}
+            title="Zoom Out"
+          >
+            <Minus className="size-3.5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 text-slate-700 hover:bg-slate-100"
+            onClick={handleResetCamera}
+            title="Reset Camera View"
+          >
+            <RotateCcw className="size-3.5" />
+          </Button>
+        </div>
       </div>
 
-      <DestinationInfoOverlay />
-=======
-        camera={{ position: [framing.position.x, framing.position.y, framing.position.z], fov: 42 }}
-      >
-        <HospitalScene mode={mode} activeFloorIds={activeFloorIds} />
-        <CameraRig target={framing.target} position={framing.position} controlsRef={controlsRef} />
-        <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.08} minDistance={3} maxDistance={30} />
-      </Canvas>
-      <ModelLabels mode={mode} />
-      <div className="pointer-events-none absolute right-14 top-3 rounded-md border border-blue-200 bg-white/85 px-3 py-2 text-xs text-blue-700 backdrop-blur">
-        {mode === "navigating" ? "Route floors" : "Building + floor cluster"}
-      </div>
-      <div className="absolute left-3 top-3 flex gap-1.5">
-        <Button type="button" variant={mode === "idle" ? "default" : "secondary"} size="sm" className="gap-1.5" onClick={() => setManualView(manualView === "idle" ? "auto" : "idle")}>
-          <Layers className="size-3.5" />
-          Overview
-        </Button>
-        <Button type="button" variant={mode === "navigating" ? "default" : "secondary"} size="sm" className="gap-1.5" onClick={() => setManualView(manualView === "navigating" ? "auto" : "navigating")}>
-          <Navigation2 className="size-3.5" />
-          Navigate
-        </Button>
-      </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="icon"
-        title="Reset camera"
-        aria-label="Reset camera"
-        className="absolute right-3 top-3 shadow-lg"
-        onClick={() => { setManualView("auto"); controlsRef.current?.reset(); }}
-      >
-        <RotateCcw className="size-4" />
-      </Button>
->>>>>>> origin/main
+      {/* DEVELOPER DIAGNOSTIC HUD (Ctrl+Shift+D) */}
+      {showDiagnostics && (
+        <div className="absolute bottom-4 left-4 z-30 w-80 rounded-xl border border-slate-700/80 bg-slate-950/90 p-3.5 font-mono text-xs text-slate-100 shadow-2xl backdrop-blur-md pointer-events-auto">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
+            <div className="flex items-center gap-1.5 font-semibold text-blue-400">
+              <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+              Diagnostic HUD
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-slate-400">Ctrl+Shift+D</span>
+              <button
+                type="button"
+                onClick={() => setShowDiagnostics(false)}
+                className="text-slate-400 hover:text-white p-0.5 hover:bg-slate-800 rounded transition-colors"
+                title="Close Diagnostic HUD"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="space-y-1.5 text-[11px]">
+            <div className="flex justify-between">
+              <span className="text-slate-400">Session ID:</span>
+              <span className="text-slate-200 truncate max-w-[170px]" title={navigationSessionId}>
+                {navigationSessionId || "None"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Nav Status:</span>
+              <span
+                className={cn(
+                  "font-semibold",
+                  navigationStatus === "ARRIVED"
+                    ? "text-emerald-400"
+                    : navigationStatus === "NAVIGATING"
+                    ? "text-blue-400"
+                    : "text-slate-400"
+                )}
+              >
+                {navigationStatus}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Active Floor:</span>
+              <span className="text-slate-200 font-semibold">{activeFloorId}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Segment Index:</span>
+              <span className="text-slate-200">{simIndex}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Step Index:</span>
+              <span className="text-slate-200">{activeStepIndex}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Step ID:</span>
+              <span className="text-slate-200 truncate max-w-[170px]" title={activeStep?.id || "None"}>
+                {activeStep?.id || "None"}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Avatar 3D:</span>
+              <span className="text-slate-200">
+                [{avatar3DCoords[0].toFixed(1)}, {avatar3DCoords[1].toFixed(1)}, {avatar3DCoords[2].toFixed(1)}]
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Travelled:</span>
+              <span className="text-slate-200">{distanceTravelled} m</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Remaining:</span>
+              <span className="text-slate-200">{distanceRemaining} m</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Speech State:</span>
+              <span
+                className={cn(
+                  "font-semibold",
+                  speechState === "SPEAKING" ? "text-amber-400 animate-pulse" : "text-slate-300"
+                )}
+              >
+                {speechState}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-400">Language:</span>
+              <span className="text-slate-200 uppercase font-semibold">{accessibility.language}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING RECENTER ACTION WHEN USER INTERACTED */}
+      {userInteracting && (cameraNavMode === "eye" || cameraNavMode === "avatar") && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20">
+          <Button
+            size="sm"
+            variant="default"
+            className="h-8 gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-md hover:bg-blue-700 animate-in fade-in"
+            onClick={handleResumeFollow}
+          >
+            <Crosshair className="size-3.5" />
+            Recenter {cameraNavMode === "eye" ? "Eye View" : "Avatar View"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -42,7 +42,7 @@ export class GeminiIntentParser {
 
     // Check doctor inquiry
     const docMatch = text.match(/(?:dr\.?|doctor)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
-    if (docMatch) {
+    if (docMatch && docMatch[1]) {
       return {
         intent: 'search_doctor',
         rawPrompt: prompt,
@@ -55,7 +55,7 @@ export class GeminiIntentParser {
 
     // Check room code
     const roomMatch = text.match(/(?:room|opd|suite|ward|icu|ot)\s*#?\s*([0-9]{3}|10[1-4]|20[1-4]|30[1-4]|ot-?[12])/i);
-    if (roomMatch) {
+    if (roomMatch && roomMatch[1]) {
       return {
         intent: 'navigate',
         rawPrompt: prompt,

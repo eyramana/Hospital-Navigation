@@ -1,6 +1,6 @@
-import { IDoctorRepository } from '../data/repositories/IDoctorRepository';
-import { IRoomRepository } from '../data/repositories/IRoomRepository';
-import { IHospitalRepository } from '../data/repositories/IHospitalRepository';
+import { IDoctorRepository } from '../../database/data/repositories/IDoctorRepository';
+import { IRoomRepository } from '../../database/data/repositories/IRoomRepository';
+import { IHospitalRepository } from '../../database/data/repositories/IHospitalRepository';
 import { Doctor, Room, Department, Facility } from '../types/domain';
 
 export interface DirectorySearchResult {
@@ -40,11 +40,11 @@ export class DirectoryService {
     const rooms = await this.roomRepo.search(q);
     const allDepts = await this.hospitalRepo.getDepartments();
     const departments = allDepts.filter(
-      d => d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q)
+      (d: Department) => d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q)
     );
     const allFacs = await this.hospitalRepo.getFacilities();
     const facilities = allFacs.filter(
-      f => f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)
+      (f: Facility) => f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)
     );
 
     return { doctors, rooms, departments, facilities };
@@ -55,6 +55,7 @@ export class DirectoryService {
     if (doctors.length === 0) return null;
 
     const doctor = doctors[0];
+    if (!doctor) return null;
     const room = await this.roomRepo.getById(doctor.roomId);
     if (!room) return null;
 

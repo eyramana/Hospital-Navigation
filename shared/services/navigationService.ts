@@ -1,8 +1,9 @@
-import { IMapRepository } from '../data/repositories/IMapRepository';
-import { IRouteClosureRepository } from '../data/repositories/IRouteClosureRepository';
+import { IMapRepository } from '../../database/data/repositories/IMapRepository';
+import { IRouteClosureRepository } from '../../database/data/repositories/IRouteClosureRepository';
 import { NavigationGraph } from '../navigation/graph';
 import { AStarEngine } from '../navigation/astar';
 import { NavigationResult, RouteOptions } from '../types/navigation';
+import { RouteClosure } from '../types/domain';
 
 export class NavigationService {
   private mapRepo: IMapRepository;
@@ -31,7 +32,7 @@ export class NavigationService {
 
     // Fetch active closures from repository
     const activeClosures = await this.closureRepo.getActiveClosures();
-    const closedEdgeIds = activeClosures.map(c => c.edgeId);
+    const closedEdgeIds = activeClosures.map((c: RouteClosure) => c.edgeId);
 
     const mergedOptions: RouteOptions = {
       ...options,

@@ -1,15 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-<<<<<<< HEAD:src/routes/index.tsx
-<<<<<<< HEAD:src/routes/index.tsx
-import { Building2, Navigation, Users } from "lucide-react";
-=======
 import { Building2, Cuboid, Map, Navigation, Users, Pill, Bath, DoorOpen, HelpCircle } from "lucide-react";
 import { useState } from "react";
->>>>>>> c05e034 (Add new project files):frontend/src/routes/index.tsx
-=======
-import { Building2, Cuboid, Map, Navigation, Users } from "lucide-react";
-import { useState } from "react";
->>>>>>> origin/main:frontend/src/routes/index.tsx
 import { AppShell } from "@/components/hospinav/AppShell";
 import { FloorMap } from "@/components/hospinav/FloorMap";
 import { FloorSwitcher, MapLegend } from "@/components/hospinav/FloorSwitcher";
@@ -18,6 +9,7 @@ import { NavigationPanel } from "@/components/hospinav/NavigationPanel";
 import { SearchBox } from "@/components/hospinav/SearchBox";
 import { SpaceDetails } from "@/components/hospinav/SpaceDetails";
 import { RouteCompareModal } from "@/components/hospinav/RouteCompareModal";
+import { LocationReferencePanel } from "@/components/hospinav/LocationReferencePanel";
 import { DEPARTMENTS, HOSPITAL, floorLabel } from "@/lib/hospital/data";
 import { useHospinav } from "@/lib/hospital/store";
 import { Badge } from "@/components/ui/badge";
@@ -26,13 +18,13 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "HavNav — Indoor Hospital Navigation Map" },
+      { title: "HAV NAV — Indoor Hospital Navigation Map" },
       {
         name: "description",
         content:
           "Google Maps for inside the hospital: live indoor routing to departments, doctors, rooms and emergency points across every floor.",
       },
-      { property: "og:title", content: "HavNav — Indoor Hospital Navigation" },
+      { property: "og:title", content: "HAV NAV — Indoor Hospital Navigation" },
       {
         property: "og:description",
         content: "Turn-by-turn indoor wayfinding across hospital floors, blocks and departments.",
@@ -43,16 +35,8 @@ export const Route = createFileRoute("/")({
 });
 
 function MapPage() {
-<<<<<<< HEAD:src/routes/index.tsx
-  const { startNavigation, activeFloorId, navigating, route } = useHospinav();
-<<<<<<< HEAD:src/routes/index.tsx
-=======
   const { startNavigation, activeFloorId, navigating, route, triggerQuickAction } = useHospinav();
   const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
->>>>>>> c05e034 (Add new project files):frontend/src/routes/index.tsx
-=======
-  const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
->>>>>>> origin/main:frontend/src/routes/index.tsx
 
   return (
     <AppShell>
@@ -89,8 +73,8 @@ function MapPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-3">
+        <div className="grid gap-4 lg:grid-cols-[1fr_370px] lg:items-start">
+          <div className="space-y-3 min-w-0">
             <SearchBox onSelect={(item) => startNavigation(item.nodeId)} />
             
             {/* Quick Actions Bar with Campus Outdoor Destinations */}
@@ -147,17 +131,19 @@ function MapPage() {
 
             <div className="relative">
               {viewMode === "3d" ? (
-                <Hospital3DModel className="h-[52vh] w-full lg:h-[68vh]" />
+                <Hospital3DModel className="h-[52vh] w-full lg:h-[calc(100vh-15.5rem)] min-h-[480px]" />
               ) : (
-                <FloorMap className="h-[52vh] w-full lg:h-[68vh]" />
+                <FloorMap className="h-[52vh] w-full lg:h-[calc(100vh-15.5rem)] min-h-[480px]" />
               )}
-              <FloorSwitcher className="absolute left-3 top-3" />
+              <FloorSwitcher className="absolute left-3 top-28 sm:top-32 z-20" />
             </div>
             {viewMode === "2d" && <MapLegend />}
           </div>
 
-          <div className="space-y-3">
+          {/* Right Sidebar: Independent Smooth Vertical Scrolling with Bounded Height */}
+          <aside className="space-y-3 lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:sticky lg:top-18 overscroll-contain pr-1.5">
             <NavigationPanel />
+            <LocationReferencePanel />
             <div className="rounded-2xl border bg-card p-4 shadow-sm">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <Users className="size-4 text-primary" /> Popular destinations
@@ -175,7 +161,7 @@ function MapPage() {
                 ))}
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
       <SpaceDetails />

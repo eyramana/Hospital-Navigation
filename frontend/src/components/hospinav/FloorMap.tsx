@@ -158,25 +158,64 @@ export function FloorMap({ className }: { className?: string }) {
             stroke="var(--map-wall)"
             strokeWidth={3}
           />
-          {/* main corridor */}
+          {/* North Corridor (3.6m Wide) */}
           <rect
             x={CORRIDOR.x1}
-            y={CORRIDOR.band.y}
+            y={185}
             width={CORRIDOR.x2 - CORRIDOR.x1}
-            height={CORRIDOR.band.h}
+            height={75}
             rx={8}
             fill="var(--map-corridor)"
             stroke="var(--map-grid)"
           />
           <text
             x={CORRIDOR.x1 + 12}
-            y={CORRIDOR.y + 5}
+            y={227}
             fontSize={11}
             fill="var(--muted-foreground)"
             letterSpacing={3}
           >
-            MAIN CORRIDOR
+            NORTH CORRIDOR
           </text>
+
+          {/* South Corridor (3.6m Wide) */}
+          <rect
+            x={CORRIDOR.x1}
+            y={340}
+            width={CORRIDOR.x2 - CORRIDOR.x1}
+            height={75}
+            rx={8}
+            fill="var(--map-corridor)"
+            stroke="var(--map-grid)"
+          />
+          <text
+            x={CORRIDOR.x1 + 12}
+            y={382}
+            fontSize={11}
+            fill="var(--muted-foreground)"
+            letterSpacing={3}
+          >
+            SOUTH CORRIDOR
+          </text>
+
+          {/* Open Cross-Corridors between Central Core Blocks */}
+          {[
+            { x: 60, w: 50 },
+            { x: 180, w: 70 },
+            { x: 510, w: 70 },
+            { x: 660, w: 80 },
+            { x: 860, w: 80 },
+          ].map((cross, i) => (
+            <rect
+              key={`cross-corridor-map-${i}`}
+              x={cross.x}
+              y={260}
+              width={cross.w}
+              height={80}
+              fill="var(--map-corridor)"
+              stroke="var(--map-grid)"
+            />
+          ))}
 
           {floor.spaces.map((s) => {
             const status = spaceStatus(s);

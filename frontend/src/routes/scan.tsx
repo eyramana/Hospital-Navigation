@@ -11,15 +11,7 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/scan")({
   head: () => ({
     meta: [
-<<<<<<< HEAD:src/routes/scan.tsx
-<<<<<<< HEAD:src/routes/scan.tsx
-      { title: "Scan QR Point — Set Your Location | Hospinav" },
-=======
       { title: "Real-Time QR Indoor Positioning | HavNav" },
->>>>>>> c05e034 (Add new project files):frontend/src/routes/scan.tsx
-=======
-      { title: "Scan QR Point — Set Your Location | HavNav" },
->>>>>>> origin/main:frontend/src/routes/scan.tsx
       {
         name: "description",
         content:
@@ -60,17 +52,8 @@ function ScanPage() {
     <AppShell>
       <div className="mx-auto w-full max-w-4xl px-3 py-5 sm:px-5">
         <PageHeader
-<<<<<<< HEAD:src/routes/scan.tsx
-          title="Scan a QR checkpoint"
-<<<<<<< HEAD:src/routes/scan.tsx
-          subtitle="Hospinav uses QR checkpoints instead of GPS — indoor positioning that actually works."
-=======
           title="Real-Time QR Indoor Positioning"
           subtitle="Scan any official hospital QR checkpoint to pinpoint your exact indoor floor and position instantly."
->>>>>>> c05e034 (Add new project files):frontend/src/routes/scan.tsx
-=======
-          subtitle="HavNav uses QR checkpoints instead of GPS — indoor positioning that actually works."
->>>>>>> origin/main:frontend/src/routes/scan.tsx
         />
 
         {/* Current Active Location Display */}

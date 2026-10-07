@@ -26,6 +26,17 @@ import type {
 import { VoiceService } from "./voiceService";
 import { formatStepSpeech, getTranslation } from "./i18n";
 import { validateHospitalQR, type QRValidationResult, type HospitalCheckpoint, CHECKPOINTS_MAP } from "./qrRegistry";
+import { locationService, type DeviceLocation, type LocationStatus } from "./locationService";
+import {
+  buildSynchronizedRoute,
+  getActiveStepIndexForDistance,
+  getActiveSegmentIndexForDistance,
+  ARRIVAL_TOLERANCE_METERS,
+  type NavigationStatus,
+  type EnhancedRouteStep,
+  type SynchronizedRoute,
+} from "./navigationEngine";
+import { SpeechManager, SpeechPriority } from "./speechManager";
 
 interface HospinavState {
   user: AppUser | null;
@@ -45,6 +56,16 @@ interface HospinavState {
   setPreference: (p: RoutePreference) => void;
 
   route: RouteResult | null;
+  synchronizedRoute: SynchronizedRoute | null;
+  navigationSessionId: string;
+  navigationStatus: NavigationStatus;
+  distanceRemaining: number;
+  distanceTravelled: number;
+  activeStepIndex: number;
+  activeStep: EnhancedRouteStep | null;
+  avatar3DCoords: [number, number, number];
+  updateNavigationProgress: (progressRatio: number, currentCoords3D?: [number, number, number]) => void;
+
   recalculating: boolean;
   routeError: string | null;
   navigating: boolean;
@@ -52,8 +73,27 @@ interface HospinavState {
   stopNavigation: () => void;
 
   simIndex: number;
+  setSimIndex: (idx: number) => void;
   simRunning: boolean;
+  setSimRunning: (running: boolean) => void;
   toggleSimulation: () => void;
+  playbackSpeed: number;
+  setPlaybackSpeed: (speed: number) => void;
+  navProgressDistance: number;
+  setNavProgressDistance: (d: number) => void;
+  hasArrived: boolean;
+  setHasArrived: (arrived: boolean) => void;
+  restartRoute: () => void;
+
+  // Real device location state & methods
+  deviceLocation: DeviceLocation | null;
+  locationStatus: LocationStatus;
+  locationError: string | null;
+  isLocationStale: boolean;
+  requestDeviceLocation: () => void;
+  stopDeviceLocation: () => void;
+  isLiveMode: boolean;
+  setIsLiveMode: (live: boolean) => void;
 
   activeFloorId: string;
   setActiveFloorId: (id: string) => void;
@@ -99,6 +139,9 @@ interface HospinavState {
 
 const Ctx = createContext<HospinavState | null>(null);
 
+let globalSessionCounter = 0;
+const createSessionId = () => `nav-${Date.now()}-${++globalSessionCounter}`;
+
 export function HospinavProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [currentNodeId, setCurrentNode] = useState("n-G-main-entrance");
@@ -108,10 +151,53 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
   const [selectedSpaceId, selectSpace] = useState<string | null>(null);
   const [closures, setClosures] = useState<Record<string, Status>>({});
   const [resources, setResources] = useState<ResourceStat[]>(RESOURCE_STATS);
+
+  // Authoritative Navigation Engine State
+  const [navigationSessionId, setNavigationSessionId] = useState<string>(() => createSessionId());
+  const [navigationStatus, setNavigationStatus] = useState<NavigationStatus>("IDLE");
   const [navigating, setNavigating] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [simIndex, setSimIndex] = useState(0);
   const [simRunning, setSimRunning] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0);
+  const [distanceTravelled, setDistanceTravelled] = useState<number>(0);
+  const [distanceRemaining, setDistanceRemaining] = useState<number>(0);
+  const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
+  const [navProgressDistance, setNavProgressDistance] = useState<number>(0);
+  const [avatar3DCoords, setAvatar3DCoords] = useState<[number, number, number]>([0, 0, 0]);
+  const [hasArrived, setHasArrived] = useState<boolean>(false);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+
+  const activeStepIndexRef = useRef<number>(0);
+  const activeSegmentIndexRef = useRef<number>(0);
+
+  // Device Geolocation state
+  const [deviceLocation, setDeviceLocation] = useState<DeviceLocation | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = locationService.subscribe((loc, status, err) => {
+      setDeviceLocation(loc);
+      setLocationStatus(status);
+      setLocationError(err);
+    });
+    return unsub;
+  }, []);
+
+  const requestDeviceLocation = useCallback(() => {
+    locationService.requestLocation();
+  }, []);
+
+  const stopDeviceLocation = useCallback(() => {
+    locationService.stopWatching();
+    setIsLiveMode(false);
+  }, []);
+
+  const isLocationStale = deviceLocation
+    ? Date.now() - deviceLocation.timestamp > 15000
+    : false;
+
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [favorites, setFavorites] = useState<string[]>(["cardiology", "emergency-dept", "pharmacy"]);
@@ -206,47 +292,112 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
     [closures],
   );
 
-  const route = useMemo(() => {
+  const rawRoute = useMemo(() => {
     if (!destinationId) return null;
     return computeRoute(currentNodeId, destinationId, { preference, blocked: blockedSet });
   }, [currentNodeId, destinationId, preference, blockedSet]);
 
+  const synchronizedRoute = useMemo(() => {
+    if (!rawRoute) return null;
+    return buildSynchronizedRoute(rawRoute, navigationSessionId);
+  }, [rawRoute, navigationSessionId]);
+
+  const route = synchronizedRoute ? synchronizedRoute.route : null;
+  const activeStep = synchronizedRoute ? synchronizedRoute.steps[activeStepIndex] ?? null : null;
+
   const routeError = destinationId && !route ? "No available route with the selected preferences." : null;
 
-  // Voice guidance auto-speak step during simulation or step navigation
-  useEffect(() => {
-    if (!voiceEnabled || !route) return;
-
-    // Check if arrived at final node
-    if (simIndex >= route.nodes.length - 1) {
-      if (lastSpokenIndexRef.current !== simIndex) {
-        lastSpokenIndexRef.current = simIndex;
-        VoiceService.stopSpeech();
-        const destName = destinationId ? (NODES.get(destinationId)?.name ?? "Destination") : "Destination";
-        const t = getTranslation(accessibility.language);
-        const arrivalMsg = t.arrivedAtDestination + destName;
-        VoiceService.speak(arrivalMsg, accessibility.language);
-        toast.success(arrivalMsg);
+  // Single authoritative update handler called by 3D animation loop
+  const updateNavigationProgress = useCallback(
+    (progressRatio: number, coords3D?: [number, number, number]) => {
+      if (coords3D) {
+        setAvatar3DCoords(coords3D);
       }
-      return;
-    }
+      if (!synchronizedRoute || !navigating) return;
 
-    // Determine current step corresponding to simIndex
-    const currentStepIndex = Math.min(
-      Math.floor((simIndex / Math.max(1, route.nodes.length - 1)) * route.steps.length),
-      route.steps.length - 1,
-    );
+      const totalDist = synchronizedRoute.totalDistanceMeters;
+      const clampedRatio = Math.max(0, Math.min(1, progressRatio));
+      const travelled = Math.min(totalDist, Math.round(clampedRatio * totalDist));
+      const remaining = Math.max(0, totalDist - travelled);
 
-    if (currentStepIndex !== lastSpokenIndexRef.current) {
-      lastSpokenIndexRef.current = currentStepIndex;
-      const step = route.steps[currentStepIndex];
-      if (step) {
-        VoiceService.stopSpeech();
-        const spokenMsg = formatStepSpeech(step.text, accessibility.language);
-        VoiceService.speak(spokenMsg, accessibility.language);
+      setDistanceTravelled(travelled);
+      setNavProgressDistance(travelled);
+
+      // Check arrival condition
+      if ((clampedRatio >= 0.992 || travelled >= totalDist - ARRIVAL_TOLERANCE_METERS) && !hasArrived) {
+        setHasArrived(true);
+        setDistanceRemaining(0);
+        setSimRunning(false);
+        setNavigationStatus("ARRIVED");
+        const lastIdx = synchronizedRoute.steps.length - 1;
+        activeStepIndexRef.current = lastIdx;
+        setActiveStepIndex(lastIdx);
+        setSimIndex(lastIdx);
+
+        // Announce arrival exactly ONCE with high priority
+        if (voiceEnabled) {
+          const destNode = destinationId ? NODES.get(destinationId) : null;
+          const destName = destNode?.name ?? "Destination";
+          const t = getTranslation(accessibility.language);
+          const arrivalMsg = `${t.arrivedAtDestination} ${destName}`;
+          SpeechManager.speak({
+            id: `arrival-${navigationSessionId}`,
+            text: arrivalMsg,
+            lang: accessibility.language,
+            priority: SpeechPriority.ARRIVAL,
+            sessionId: navigationSessionId,
+          });
+          toast.success(arrivalMsg);
+        }
+        return;
       }
-    }
-  }, [voiceEnabled, route, simIndex, destinationId, accessibility.language]);
+
+      if (!hasArrived) {
+        setDistanceRemaining(remaining);
+        const stepIdx = getActiveStepIndexForDistance(travelled, synchronizedRoute.steps, false);
+        const segIdx = getActiveSegmentIndexForDistance(travelled, synchronizedRoute.segments);
+
+        if (segIdx !== activeSegmentIndexRef.current) {
+          activeSegmentIndexRef.current = segIdx;
+          const currentSeg = synchronizedRoute.segments[segIdx];
+          if (currentSeg && currentSeg.floorId && currentSeg.floorId !== activeFloorId) {
+            setActiveFloorId(currentSeg.floorId);
+          }
+        }
+
+        if (stepIdx !== activeStepIndexRef.current) {
+          activeStepIndexRef.current = stepIdx;
+          setActiveStepIndex(stepIdx);
+          setSimIndex(stepIdx);
+
+          // Speak newly activated step ONCE (will not repeat on distance changes)
+          if (voiceEnabled) {
+            const step = synchronizedRoute.steps[stepIdx];
+            if (step) {
+              const spokenMsg = formatStepSpeech(step.text, accessibility.language);
+              SpeechManager.speak({
+                id: step.id,
+                text: spokenMsg,
+                lang: accessibility.language,
+                priority: step.isFloorTransition ? SpeechPriority.FLOOR_TRANSITION : SpeechPriority.WALK_INSTRUCTION,
+                sessionId: navigationSessionId,
+              });
+            }
+          }
+        }
+      }
+    },
+    [
+      synchronizedRoute,
+      navigating,
+      hasArrived,
+      voiceEnabled,
+      destinationId,
+      accessibility.language,
+      navigationSessionId,
+      activeFloorId,
+    ],
+  );
 
   // Detect blocked route -> recalculation feedback
   useEffect(() => {
@@ -257,6 +408,10 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
       if (prevKey !== nextKey) {
         setRecalculating(true);
         setSimIndex(0);
+        setNavProgressDistance(0);
+        setDistanceTravelled(0);
+        setDistanceRemaining(route.distance);
+        setHasArrived(false);
         const t = setTimeout(() => {
           setRecalculating(false);
           toast.success("Alternative route found", {
@@ -271,55 +426,101 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
     return;
   }, [route, navigating]);
 
-  // Synchronized Realistic Walking Simulation Timer
-  useEffect(() => {
-    if (!simRunning || !route) return;
-
-    // Realistic walking pace (~2600ms per 3D corridor node)
-    const intervalMs = 2600;
-
-    const timer = setInterval(() => {
-      // Do not race ahead if speech is currently speaking the active step instruction!
-      if (VoiceService.isSpeaking()) return;
-
-      setSimIndex((i) => {
-        if (i >= route.nodes.length - 1) {
-          setSimRunning(false);
-          return i;
-        }
-        return i + 1;
-      });
-    }, intervalMs);
-
-    return () => clearInterval(timer);
-  }, [simRunning, route]);
-
-  // follow the simulated walker across floors
-  useEffect(() => {
-    if (!route) return;
-    const node = route.nodes[Math.min(simIndex, route.nodes.length - 1)];
-    if (node && node.floorId !== activeFloorId && simRunning) setActiveFloorId(node.floorId);
-  }, [simIndex, route, simRunning, activeFloorId]);
-
   const startNavigation = useCallback(
     (destId: string, pref?: RoutePreference) => {
+      const newSessionId = createSessionId();
+      setNavigationSessionId(newSessionId);
+      SpeechManager.setSession(newSessionId);
+
       if (pref) setPreference(pref);
       setDestination(destId);
       setNavigating(true);
+      setNavigationStatus("NAVIGATING");
       setSimIndex(0);
+      setActiveStepIndex(0);
+      activeStepIndexRef.current = 0;
+      activeSegmentIndexRef.current = 0;
+      setNavProgressDistance(0);
+      setDistanceTravelled(0);
+      setAvatar3DCoords([0, 0, 0]);
+      setHasArrived(false);
       lastSpokenIndexRef.current = -1;
-      setSimRunning(false);
-      const node = NODES.get(destId);
-      if (node) setActiveFloorId(node.floorId);
+      setSimRunning(true);
+      const startNode = NODES.get(currentNodeId);
+      setActiveFloorId(startNode?.floorId ?? "G");
+
+      // Calculate initial remaining distance
+      const initialRoute = computeRoute(currentNodeId, destId, { preference: pref ?? preference, blocked: blockedSet });
+      if (initialRoute) {
+        setDistanceRemaining(initialRoute.distance);
+        if (voiceEnabled && initialRoute.steps.length > 0) {
+          const firstStep = initialRoute.steps[0]!;
+          const spoken = formatStepSpeech(firstStep.text, accessibility.language);
+          SpeechManager.speak({
+            id: `step-${newSessionId}-0`,
+            text: spoken,
+            lang: accessibility.language,
+            priority: SpeechPriority.WALK_INSTRUCTION,
+            sessionId: newSessionId,
+          });
+        }
+      }
     },
-    [],
+    [currentNodeId, preference, blockedSet, voiceEnabled, accessibility.language],
   );
 
+  const restartRoute = useCallback(() => {
+    const newSessionId = createSessionId();
+    setNavigationSessionId(newSessionId);
+    SpeechManager.setSession(newSessionId);
+
+    setNavProgressDistance(0);
+    setDistanceTravelled(0);
+    setAvatar3DCoords([0, 0, 0]);
+    setSimIndex(0);
+    setActiveStepIndex(0);
+    activeStepIndexRef.current = 0;
+    activeSegmentIndexRef.current = 0;
+    setHasArrived(false);
+    lastSpokenIndexRef.current = -1;
+    setSimRunning(true);
+    setNavigationStatus("NAVIGATING");
+    const startNode = NODES.get(currentNodeId);
+    setActiveFloorId(startNode?.floorId ?? "G");
+
+    if (route) {
+      setDistanceRemaining(route.distance);
+      if (voiceEnabled && route.steps.length > 0) {
+        const firstStep = route.steps[0]!;
+        const spoken = formatStepSpeech(firstStep.text, accessibility.language);
+        SpeechManager.speak({
+          id: `step-${newSessionId}-0`,
+          text: spoken,
+          lang: accessibility.language,
+          priority: SpeechPriority.WALK_INSTRUCTION,
+          sessionId: newSessionId,
+        });
+      }
+    }
+  }, [currentNodeId, route, voiceEnabled, accessibility.language]);
+
   const stopNavigation = useCallback(() => {
-    VoiceService.stopSpeech();
+    const newSessionId = createSessionId();
+    setNavigationSessionId(newSessionId);
+    SpeechManager.cancel("Navigation stopped");
+
     setNavigating(false);
+    setNavigationStatus("IDLE");
     setDestination(null);
     setSimIndex(0);
+    setActiveStepIndex(0);
+    activeStepIndexRef.current = 0;
+    activeSegmentIndexRef.current = 0;
+    setNavProgressDistance(0);
+    setDistanceTravelled(0);
+    setDistanceRemaining(0);
+    setAvatar3DCoords([0, 0, 0]);
+    setHasArrived(false);
     lastSpokenIndexRef.current = -1;
     setSimRunning(false);
   }, []);
@@ -328,6 +529,11 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
     (targetType: QuickActionTarget) => {
       const result = findNearestQuickTarget(currentNodeId, targetType, { preference, blocked: blockedSet });
       if (result) {
+        if (result.node.id === currentNodeId) {
+          stopNavigation();
+          toast.info(`You are already at ${result.node.name}.`);
+          return;
+        }
         startNavigation(result.node.id);
         toast.info(`Routing to nearest ${targetType.toUpperCase()}`, {
           description: `${result.node.name} (${result.route.distance} m)`,
@@ -336,7 +542,7 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
         toast.error(`No accessible ${targetType} found.`);
       }
     },
-    [currentNodeId, preference, blockedSet, startNavigation],
+    [currentNodeId, preference, blockedSet, startNavigation, stopNavigation],
   );
 
   const startVoiceInput = useCallback(() => {
@@ -499,14 +705,40 @@ export function HospinavProvider({ children }: { children: ReactNode }) {
     preference,
     setPreference,
     route,
+    synchronizedRoute,
+    navigationSessionId,
+    navigationStatus,
+    distanceRemaining,
+    distanceTravelled,
+    activeStepIndex,
+    activeStep,
+    avatar3DCoords,
+    updateNavigationProgress,
     recalculating,
     routeError,
     navigating,
     startNavigation,
     stopNavigation,
     simIndex,
+    setSimIndex,
     simRunning,
+    setSimRunning,
     toggleSimulation: () => setSimRunning((s) => !s),
+    playbackSpeed,
+    setPlaybackSpeed,
+    navProgressDistance,
+    setNavProgressDistance,
+    hasArrived,
+    setHasArrived,
+    restartRoute,
+    deviceLocation,
+    locationStatus,
+    locationError,
+    isLocationStale,
+    requestDeviceLocation,
+    stopDeviceLocation,
+    isLiveMode,
+    setIsLiveMode,
     activeFloorId,
     setActiveFloorId,
     selectedSpaceId,

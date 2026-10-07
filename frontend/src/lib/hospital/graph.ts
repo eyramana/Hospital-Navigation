@@ -7,6 +7,7 @@ import type {
   RouteStep,
   SpaceDef,
   Status,
+  QuickActionTarget,
 } from "./types";
 
 export const RING = { x1: 30, x2: 975, yTop: 30, yBottom: 575 };
@@ -76,13 +77,16 @@ function buildGraph() {
 
   for (const floor of FLOORS) {
     const f = { floorId: floor.id, level: floor.level };
-    // main corridor spine
+    const yNorth = CORRIDOR.north.y; // 222 (spacious 3.6m corridor)
+    const ySouth = CORRIDOR.south.y; // 378 (spacious 3.6m corridor)
+
+    // 1. South corridor spine (c-${floor.id}-${i})
     const spine = CORRIDOR_XS.map((x, i) =>
       push({
         id: `c-${floor.id}-${i}`,
-        name: `${floor.name} corridor`,
+        name: `${floor.name} South corridor`,
         x,
-        y: CORRIDOR.y,
+        y: ySouth,
         type: "corridor",
         ...f,
       }),
@@ -91,21 +95,54 @@ function buildGraph() {
       const id = `${floor.id}-S${i + 1}`;
       segments.push({
         id,
-        name: `Corridor ${SEGMENT_LETTERS[i]} · ${floor.name}`,
+        name: `South Corridor ${SEGMENT_LETTERS[i]} · ${floor.name}`,
         floorId: floor.id,
       });
       link(spine[i]!, spine[i + 1]!, { corridorId: id });
       link(spine[i + 1]!, spine[i]!, { corridorId: id });
     }
 
-    // outer ring (bypass corridor) — enables alternative routes on closures
+    // 2. North corridor spine (cn-${floor.id}-${i})
+    const spineNorth = CORRIDOR_XS.map((x, i) =>
+      push({
+        id: `cn-${floor.id}-${i}`,
+        name: `${floor.name} North corridor`,
+        x,
+        y: yNorth,
+        type: "corridor",
+        ...f,
+      }),
+    );
+    for (let i = 0; i < spineNorth.length - 1; i++) {
+      const id = `${floor.id}-SN${i + 1}`;
+      segments.push({
+        id,
+        name: `North Corridor ${SEGMENT_LETTERS[i]} · ${floor.name}`,
+        floorId: floor.id,
+      });
+      link(spineNorth[i]!, spineNorth[i + 1]!, { corridorId: id });
+      link(spineNorth[i + 1]!, spineNorth[i]!, { corridorId: id });
+    }
+
+    // 3. Wide open Cross-Corridors connecting North and South spines between core rooms
+    // At x = 90 (West of Stairs 1), x = 190 (between Stairs 1 & Lift A), x = 490 (between AED & Lift B),
+    // at x = 690 (between Lift B & Stairs 2), and at x = 890 (East of Stairs 2 / First Aid)
+    const crossIndices = [0, 1, 4, 6, 8];
+    for (let cIdx = 0; cIdx < crossIndices.length; cIdx++) {
+      const idx = crossIndices[cIdx]!;
+      const crossId = `${floor.id}-CX${cIdx + 1}`;
+      link(spineNorth[idx]!, spine[idx]!, { corridorId: crossId });
+      link(spine[idx]!, spineNorth[idx]!, { corridorId: crossId });
+    }
+
+    // 4. Outer bypass ring with safe wall margins (not clipping exterior walls)
     const ring = {
-      nw: push({ id: `ring-${floor.id}-nw`, name: "North corridor", x: RING.x1, y: RING.yTop, type: "corridor", ...f }),
-      ne: push({ id: `ring-${floor.id}-ne`, name: "North corridor", x: RING.x2, y: RING.yTop, type: "corridor", ...f }),
-      w: push({ id: `ring-${floor.id}-w`, name: "West corridor", x: RING.x1, y: CORRIDOR.y, type: "corridor", ...f }),
-      e: push({ id: `ring-${floor.id}-e`, name: "East corridor", x: RING.x2, y: CORRIDOR.y, type: "corridor", ...f }),
-      sw: push({ id: `ring-${floor.id}-sw`, name: "South corridor", x: RING.x1, y: RING.yBottom, type: "corridor", ...f }),
-      se: push({ id: `ring-${floor.id}-se`, name: "South corridor", x: RING.x2, y: RING.yBottom, type: "corridor", ...f }),
+      nw: push({ id: `ring-${floor.id}-nw`, name: "North bypass corridor", x: 45, y: 45, type: "corridor", ...f }),
+      ne: push({ id: `ring-${floor.id}-ne`, name: "North bypass corridor", x: 960, y: 45, type: "corridor", ...f }),
+      w: push({ id: `ring-${floor.id}-w`, name: "West cross corridor", x: 45, y: ySouth, type: "corridor", ...f }),
+      e: push({ id: `ring-${floor.id}-e`, name: "East cross corridor", x: 960, y: ySouth, type: "corridor", ...f }),
+      sw: push({ id: `ring-${floor.id}-sw`, name: "South bypass corridor", x: 45, y: 565, type: "corridor", ...f }),
+      se: push({ id: `ring-${floor.id}-se`, name: "South bypass corridor", x: 960, y: 565, type: "corridor", ...f }),
     };
     const ringPairs: [GraphNode, GraphNode, string][] = [
       [ring.nw, ring.ne, `${floor.id}-RN`],
@@ -126,7 +163,7 @@ function buildGraph() {
       { id: `${floor.id}-RS`, name: `South bypass corridor · ${floor.name}`, floorId: floor.id },
     );
 
-    // spaces
+    // 5. Indoor Spaces & Doorways: Route strictly through actual open door positions into corridors
     for (const space of floor.spaces) {
       const cx = space.x + space.w / 2;
       const doorY = space.door === "bottom" ? space.y + space.h : space.y;
@@ -144,6 +181,7 @@ function buildGraph() {
                   : space.type === "department"
                     ? "department"
                     : "facility";
+
       const node = push({
         id: `n-${floor.id}-${space.id}`,
         name: space.name,
@@ -154,11 +192,72 @@ function buildGraph() {
         block: space.block,
         ...f,
       });
-      // attach to nearest spine node
-      let nearest = spine[0]!;
-      for (const s of spine) if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
-      link(node, nearest, { type: "door" });
-      link(nearest, node, { type: "door" });
+
+      const isOutdoor = ["drop-off-zone", "accessible-parking", "car-parking-a", "car-parking-b"].includes(space.id);
+      if (!isOutdoor) {
+        // Connect through doorway into the appropriate corridor without cutting through any walls
+        if (space.y < 200) {
+          // North wing space: door opens south into North Corridor at yNorth (222)
+          const doorEntry = push({
+            id: `c-door-${floor.id}-${space.id}`,
+            name: `${space.name} doorway approach`,
+            x: cx,
+            y: yNorth,
+            type: "corridor",
+            ...f,
+          });
+          link(node, doorEntry, { type: "door" });
+          link(doorEntry, node, { type: "door" });
+
+          // Link door entry directly to the closest North spine node(s)
+          let nearest = spineNorth[0]!;
+          for (const s of spineNorth) {
+            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
+          }
+          link(doorEntry, nearest, { type: "corridor" });
+          link(nearest, doorEntry, { type: "corridor" });
+        } else if (space.y > 400) {
+          // South wing space: door opens north into South Corridor at ySouth (378)
+          const doorEntry = push({
+            id: `c-door-${floor.id}-${space.id}`,
+            name: `${space.name} doorway approach`,
+            x: cx,
+            y: ySouth,
+            type: "corridor",
+            ...f,
+          });
+          link(node, doorEntry, { type: "door" });
+          link(doorEntry, node, { type: "door" });
+
+          // Link door entry directly to the closest South spine node(s)
+          let nearest = spine[0]!;
+          for (const s of spine) {
+            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
+          }
+          link(doorEntry, nearest, { type: "corridor" });
+          link(nearest, doorEntry, { type: "corridor" });
+        } else {
+          // Central core space (Lifts, Stairs, AED, First Aid, Ramp):
+          // Door opens into South Corridor at ySouth (378)
+          const doorEntry = push({
+            id: `c-door-${floor.id}-${space.id}`,
+            name: `${space.name} entrance approach`,
+            x: cx,
+            y: ySouth,
+            type: "corridor",
+            ...f,
+          });
+          link(node, doorEntry, { type: "door" });
+          link(doorEntry, node, { type: "door" });
+
+          let nearest = spine[0]!;
+          for (const s of spine) {
+            if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
+          }
+          link(doorEntry, nearest, { type: "corridor" });
+          link(nearest, doorEntry, { type: "corridor" });
+        }
+      }
 
       for (const r of roomRects(space)) {
         const rn = push({
@@ -173,6 +272,79 @@ function buildGraph() {
         });
         link(rn, node, { type: "door" });
         link(node, rn, { type: "door" });
+      }
+    }
+
+    if (floor.id === "G") {
+      // Outdoor pedestrian walkway nodes along the sidewalk in front of the building
+      const pDropoff = push({
+        id: "p-walkway-dropoff",
+        name: "Main Entrance Walkway",
+        x: 130,
+        y: 38,
+        type: "outdoorPath",
+        ...f,
+      });
+      const pAccessible = push({
+        id: "p-walkway-accessible",
+        name: "Accessible Parking Walkway",
+        x: 290,
+        y: 38,
+        type: "outdoorPath",
+        ...f,
+      });
+      const pParkA = push({
+        id: "p-walkway-park-a",
+        name: "Visitor Parking Walkway",
+        x: 460,
+        y: 38,
+        type: "outdoorPath",
+        ...f,
+      });
+      const pParkB = push({
+        id: "p-walkway-park-b",
+        name: "Staff Parking Walkway",
+        x: 640,
+        y: 38,
+        type: "outdoorPath",
+        ...f,
+      });
+
+      // Link sidewalk walkway segments together
+      link(pDropoff, pAccessible, { type: "corridor", accessible: true });
+      link(pAccessible, pDropoff, { type: "corridor", accessible: true });
+      link(pAccessible, pParkA, { type: "corridor", accessible: true });
+      link(pParkA, pAccessible, { type: "corridor", accessible: true });
+      link(pParkA, pParkB, { type: "corridor", accessible: true });
+      link(pParkB, pParkA, { type: "corridor", accessible: true });
+
+      // Link parking spaces to their sidewalk nodes
+      const nDropOff = nodes.find((n) => n.id === "n-G-drop-off-zone");
+      if (nDropOff) {
+        link(nDropOff, pDropoff, { type: "door", accessible: true });
+        link(pDropoff, nDropOff, { type: "door", accessible: true });
+      }
+      const nAccPark = nodes.find((n) => n.id === "n-G-accessible-parking");
+      if (nAccPark) {
+        link(nAccPark, pAccessible, { type: "door", accessible: true });
+        link(pAccessible, nAccPark, { type: "door", accessible: true });
+      }
+      const nParkA = nodes.find((n) => n.id === "n-G-car-parking-a");
+      if (nParkA) {
+        link(nParkA, pParkA, { type: "door", accessible: true });
+        link(pParkA, nParkA, { type: "door", accessible: true });
+      }
+      const nParkB = nodes.find((n) => n.id === "n-G-car-parking-b");
+      if (nParkB) {
+        link(nParkB, pParkB, { type: "door", accessible: true });
+        link(pParkB, nParkB, { type: "door", accessible: true });
+      }
+
+      // Link sidewalk into Main Entrance canopy
+      const nMainEntrance = nodes.find((n) => n.id === "n-G-main-entrance");
+      if (nMainEntrance) {
+        link(pDropoff, nMainEntrance, { type: "door", accessible: true });
+        link(nMainEntrance, pDropoff, { type: "door", accessible: true });
       }
     }
   }
@@ -311,7 +483,12 @@ function buildSteps(nodes: GraphNode[], edges: GraphEdge[]): RouteStep[] {
     icon: RouteStep["icon"],
     floorId: string,
     distMeters?: number,
-  ) => steps.push({ index: steps.length + 1, text, icon, floorId, distanceMeters: distMeters });
+  ) =>
+    steps.push(
+      distMeters !== undefined
+        ? { index: steps.length + 1, text, icon, floorId, distanceMeters: distMeters }
+        : { index: steps.length + 1, text, icon, floorId },
+    );
 
   const first = nodes[0]!;
   add(`Start at ${first.name} · ${floorName(first.floorId)}`, "start", first.floorId);
@@ -404,7 +581,7 @@ export function findNearestQuickTarget(
     if (targetType === "exit") return space.type === "exit" || space.name.includes("Exit");
     if (targetType === "helpdesk") return space.name.includes("Help Desk") || space.type === "reception";
     if (targetType === "entrance") return space.type === "entrance" || space.id === "main-entrance";
-    if (targetType === "parking") return space.type === "parking" || space.id.includes("parking");
+    if (targetType === "parking") return space.type === "parking";
     if (targetType === "accessibleParking") return space.type === "accessibleParking" || space.id === "accessible-parking";
     if (targetType === "emergency") return space.type === "emergency" || space.id === "emergency-dept";
     return false;

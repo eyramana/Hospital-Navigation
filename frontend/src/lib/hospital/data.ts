@@ -212,7 +212,8 @@ export type SearchKind =
   | "Room"
   | "Facility"
   | "Equipment"
-  | "Service";
+  | "Service"
+  | "Location";
 
 export interface SearchItem {
   id: string;

@@ -1,4 +1,4 @@
-import { IRouteClosureRepository } from '../data/repositories/IRouteClosureRepository';
+import { IRouteClosureRepository } from '../../database/data/repositories/IRouteClosureRepository';
 import { RouteClosure } from '../types/domain';
 
 export class MaintenanceService {

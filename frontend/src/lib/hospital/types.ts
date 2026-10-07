@@ -161,7 +161,7 @@ export interface RouteStep {
   text: string;
   icon: "start" | "straight" | "left" | "right" | "stairs" | "lift" | "flag" | "left-dest" | "right-dest";
   floorId: string;
-  distanceMeters?: number;
+  distanceMeters?: number | undefined;
 }
 
 export interface RouteResult {

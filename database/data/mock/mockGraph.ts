@@ -87,8 +87,10 @@ export const MOCK_GRAPH: GraphData = (function () {
   }
 
   FLOORS.forEach(floor => {
-    const northRooms = layoutRow(RAW_LAYOUT[floor].north, 'N');
-    const southRooms = layoutRow(RAW_LAYOUT[floor].south, 'S');
+    const layout = RAW_LAYOUT[floor];
+    if (!layout) return;
+    const northRooms = layoutRow(layout.north, 'N');
+    const southRooms = layoutRow(layout.south, 'S');
 
     const coreNodes = [
       { name: 'Main Elevator Lift', type: 'lift' as const, x: CORE_X, z: 3.5 },
@@ -116,8 +118,8 @@ export const MOCK_GRAPH: GraphData = (function () {
         z: place.z,
         metadata: {
           accessible: isAccessible,
-          liftGroupId: place.type === 'lift' ? 'LIFT-MAIN' : undefined,
-          stairGroupId: place.type === 'stairs' ? 'STAIR-MAIN' : undefined
+          ...(place.type === 'lift' ? { liftGroupId: 'LIFT-MAIN' } : {}),
+          ...(place.type === 'stairs' ? { stairGroupId: 'STAIR-MAIN' } : {})
         }
       };
 
@@ -160,8 +162,10 @@ export const MOCK_GRAPH: GraphData = (function () {
     for (let i = 1; i < sortedX.length; i++) {
       const x1 = sortedX[i - 1];
       const x2 = sortedX[i];
-      const n1 = corridorMap.get(x1)!;
-      const n2 = corridorMap.get(x2)!;
+      if (x1 === undefined || x2 === undefined) continue;
+      const n1 = corridorMap.get(x1);
+      const n2 = corridorMap.get(x2);
+      if (!n1 || !n2) continue;
       const dist = Math.abs(x2 - x1);
 
       edges.push({
