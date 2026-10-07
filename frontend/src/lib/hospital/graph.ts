@@ -120,10 +120,14 @@ function buildGraph() {
       });
     }
 
-    // 3. Wide open Cross-Corridors connecting North and South spines between core rooms
-    // At x = 90 (West of Stairs 1), x = 190 (between Stairs 1 & Lift A), x = 490 (between AED & Lift B),
-    // at x = 690 (between Lift B & Stairs 2), and at x = 890 (East of Stairs 2 / First Aid)
-    const crossIndices = [0, 1, 4, 6, 8];
+    // 3. Cross-Corridors connecting North and South spines — only where real open hallways exist.
+    // Safe corridor positions:
+    //   CX1: x=90  (West of Stairs 1, index 0)
+    //   CX2: x=190 (between Stairs 1 & Lift A, index 1)
+    //   CX3: x=690 (between Lift B & Stairs 2, index 6)
+    // Removed: x=490 (index 4) clips through AED Point [450..510]
+    // Removed: x=890 (index 8) clips through First Aid Point [860..940]
+    const crossIndices = [0, 1, 6];
     for (let cIdx = 0; cIdx < crossIndices.length; cIdx++) {
       const idx = crossIndices[cIdx]!;
       const crossId = `${floor.id}-CX${cIdx + 1}`;
@@ -131,33 +135,12 @@ function buildGraph() {
       link(spine[idx]!, spineNorth[idx]!, { corridorId: crossId });
     }
 
-    // 4. Outer bypass ring with safe wall margins (not clipping exterior walls)
-    const ring = {
-      nw: push({ id: `ring-${floor.id}-nw`, name: "North bypass corridor", x: 45, y: 45, type: "corridor", ...f }),
-      ne: push({ id: `ring-${floor.id}-ne`, name: "North bypass corridor", x: 960, y: 45, type: "corridor", ...f }),
-      w: push({ id: `ring-${floor.id}-w`, name: "West cross corridor", x: 45, y: ySouth, type: "corridor", ...f }),
-      e: push({ id: `ring-${floor.id}-e`, name: "East cross corridor", x: 960, y: ySouth, type: "corridor", ...f }),
-      sw: push({ id: `ring-${floor.id}-sw`, name: "South bypass corridor", x: 45, y: 565, type: "corridor", ...f }),
-      se: push({ id: `ring-${floor.id}-se`, name: "South bypass corridor", x: 960, y: 565, type: "corridor", ...f }),
-    };
-    const ringPairs: [GraphNode, GraphNode, string][] = [
-      [ring.nw, ring.ne, `${floor.id}-RN`],
-      [ring.sw, ring.se, `${floor.id}-RS`],
-      [ring.nw, ring.w, `${floor.id}-RW`],
-      [ring.w, ring.sw, `${floor.id}-RW`],
-      [ring.ne, ring.e, `${floor.id}-RE`],
-      [ring.e, ring.se, `${floor.id}-RE`],
-      [ring.w, spine[0]!, `${floor.id}-RW`],
-      [ring.e, spine[spine.length - 1]!, `${floor.id}-RE`],
-    ];
-    for (const [a, b, cid] of ringPairs) {
-      link(a, b, { corridorId: cid });
-      link(b, a, { corridorId: cid });
-    }
-    segments.push(
-      { id: `${floor.id}-RN`, name: `North bypass corridor · ${floor.name}`, floorId: floor.id },
-      { id: `${floor.id}-RS`, name: `South bypass corridor · ${floor.name}`, floorId: floor.id },
-    );
+    // 4. No additional cross-corridor arms needed beyond CX1/CX2/CX3.
+    // The east end of the building (x=890, First Aid) has no room for a cross-corridor:
+    // First Aid Point occupies x=860..940, blocking a straight north-south link.
+    // North/South connectivity at the east end is provided naturally by the Help Desk and
+    // Exit space nodes which attach to both spines through the sequential corridor chains.
+
 
     // 5. Indoor Spaces & Doorways
     const connectorIds = ["stairs-1", "lift-a", "ramp-1", "lift-b", "stairs-2"];
@@ -225,11 +208,20 @@ function buildGraph() {
       }
 
       for (const r of roomRects(space)) {
+        // Graph node X = department center (= doorway center) so the edge between
+        // sub-room and corridor node passes straight through the door opening,
+        // never crossing the solid left/right wall segments flanking the doorway.
+        // Graph node Y = just inside the front wall so the edge is short and vertical.
+        const insidePad = 8; // px inset from the front wall
+        const rnY =
+          space.door === "bottom"
+            ? space.y + insidePad              // top-wing rooms: door at south edge, node near south
+            : space.y + space.h - insidePad;   // bottom-wing rooms: door at north edge, node near north
         const rn = push({
           id: `r-${floor.id}-${space.id}-${r.room.no}`,
           name: `${space.name} Room ${r.room.no}`,
-          x: r.x + r.w / 2,
-          y: r.y + r.h / 2,
+          x: cx,   // doorway center — avoids left/right wall collisions
+          y: rnY,
           type: "room",
           spaceId: space.id,
           block: space.block,

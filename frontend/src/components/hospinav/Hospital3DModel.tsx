@@ -1501,16 +1501,26 @@ function NavigationSceneController({
           moveDirX /= len;
           moveDirZ /= len;
 
-          const stepDist = speed * clampedDelta;
-          const targetX = curPos[0] + moveDirX * stepDist;
-          const targetZ = curPos[2] + moveDirZ * stepDist;
+          // Sub-step movement: divide total frame step into increments ≤ WALL_THICKNESS/4
+          // so the avatar can never tunnel through thin walls at any frame rate.
+          const MAX_SUBSTEP = 0.04; // metres — safe fraction of min wall thickness (0.16m)
+          const totalStep = speed * clampedDelta;
+          const subStepCount = Math.max(1, Math.ceil(totalStep / MAX_SUBSTEP));
+          const subStepDist = totalStep / subStepCount;
 
-          // Continuous sliding collision solver against all walls & furniture on active floor
-          const colRes = resolveAvatarCollision(targetX, targetZ, activeFloorId, AVATAR_RADIUS);
+          let curX = curPos[0];
+          let curZ = curPos[2];
+          for (let si = 0; si < subStepCount; si++) {
+            const tx = curX + moveDirX * subStepDist;
+            const tz = curZ + moveDirZ * subStepDist;
+            const colRes = resolveAvatarCollision(tx, tz, activeFloorId, AVATAR_RADIUS);
+            curX = colRes.x;
+            curZ = colRes.z;
+          }
 
           // Update heading towards actual movement vector
-          const actualDx = colRes.x - curPos[0];
-          const actualDz = colRes.z - curPos[2];
+          const actualDx = curX - curPos[0];
+          const actualDz = curZ - curPos[2];
           if (Math.hypot(actualDx, actualDz) > 0.005) {
             const targetHeading = Math.atan2(actualDx, actualDz);
             const diff = Math.atan2(
@@ -1520,7 +1530,7 @@ function NavigationSceneController({
             currentHeadingRef.current += diff * Math.min(1, clampedDelta * 10.0);
           }
 
-          const newPos: [number, number, number] = [colRes.x, idleY, colRes.z];
+          const newPos: [number, number, number] = [curX, idleY, curZ];
           manualPosRef.current = newPos;
           setCurrentPosition(newPos);
           setWalkerY(idleY);
