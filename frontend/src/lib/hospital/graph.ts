@@ -98,8 +98,6 @@ function buildGraph() {
         name: `South Corridor ${SEGMENT_LETTERS[i]} · ${floor.name}`,
         floorId: floor.id,
       });
-      link(spine[i]!, spine[i + 1]!, { corridorId: id });
-      link(spine[i + 1]!, spine[i]!, { corridorId: id });
     }
 
     // 2. North corridor spine (cn-${floor.id}-${i})
@@ -120,8 +118,6 @@ function buildGraph() {
         name: `North Corridor ${SEGMENT_LETTERS[i]} · ${floor.name}`,
         floorId: floor.id,
       });
-      link(spineNorth[i]!, spineNorth[i + 1]!, { corridorId: id });
-      link(spineNorth[i + 1]!, spineNorth[i]!, { corridorId: id });
     }
 
     // 3. Wide open Cross-Corridors connecting North and South spines between core rooms
@@ -163,9 +159,9 @@ function buildGraph() {
       { id: `${floor.id}-RS`, name: `South bypass corridor · ${floor.name}`, floorId: floor.id },
     );
 
-    // 5. Indoor Spaces & Doorways: Route through corridor-side entry points to avoid
-    //    path lines crossing wall faces. The space node is placed AT the corridor
-    //    entry (not at the wall face), so drawn edges never visually penetrate walls.
+    // 5. Indoor Spaces & Doorways
+    const connectorIds = ["stairs-1", "lift-a", "ramp-1", "lift-b", "stairs-2"];
+
     for (const space of floor.spaces) {
       const cx = space.x + space.w / 2;
       const type: GraphNode["type"] =
@@ -184,27 +180,20 @@ function buildGraph() {
                     : "facility";
 
       const isOutdoor = ["drop-off-zone", "accessible-parking", "car-parking-a", "car-parking-b"].includes(space.id);
+      const isVerticalConnector = connectorIds.includes(space.id);
 
-      // Determine which corridor this space connects to, and place the node
-      // DIRECTLY IN THE CORRIDOR (not at the wall face) so path lines stay wall-safe.
       let nodeY: number;
-      let connectSpine: GraphNode[];
       if (isOutdoor) {
-        // Outdoor spaces: place at actual door position
         nodeY = space.door === "bottom" ? space.y + space.h : space.y;
-        connectSpine = [];
+      } else if (isVerticalConnector) {
+        // Vertical connector nodes sit DIRECTLY INSIDE the lift/stair/ramp enclosure (cy = 300)
+        nodeY = space.y + space.h / 2;
       } else if (space.y < 200) {
-        // North wing rooms: node sits in North corridor at yNorth
+        // North wing rooms: corridor-side entry sits at yNorth
         nodeY = yNorth;
-        connectSpine = spineNorth;
-      } else if (space.y > 400) {
-        // South wing rooms: node sits in South corridor at ySouth
-        nodeY = ySouth;
-        connectSpine = spine;
       } else {
-        // Central band (lifts, stairs, AED, etc.): node sits in South corridor at ySouth
+        // South wing and central band facilities (AED, etc.): corridor-side entry sits at ySouth
         nodeY = ySouth;
-        connectSpine = spine;
       }
 
       const node = push({
@@ -218,17 +207,21 @@ function buildGraph() {
         ...f,
       });
 
-      if (!isOutdoor) {
-        // Link this node to the nearest spine node on the same corridor
-        let nearest = connectSpine[0]!;
-        for (const s of connectSpine) {
-          if (Math.abs(s.x - cx) < Math.abs(nearest.x - cx)) nearest = s;
+      // For vertical connectors, connect through their door (y=340) to a doorway entry node in the South corridor (ySouth=378)
+      if (isVerticalConnector) {
+        let entryNode = spine.find((s) => Math.abs(s.x - cx) < 2);
+        if (!entryNode) {
+          entryNode = push({
+            id: `entry-${floor.id}-${space.id}`,
+            name: `${space.name} Corridor Entry`,
+            x: cx,
+            y: ySouth,
+            type: "corridor",
+            ...f,
+          });
         }
-        // Only add the link if node isn't already the spine node itself
-        if (nearest && nearest.id !== node.id) {
-          link(node, nearest, { type: "door" });
-          link(nearest, node, { type: "door" });
-        }
+        link(node, entryNode, { type: "door", accessible: type !== "stairs", stairs: type === "stairs" });
+        link(entryNode, node, { type: "door", accessible: type !== "stairs", stairs: type === "stairs" });
       }
 
       for (const r of roomRects(space)) {
@@ -245,6 +238,40 @@ function buildGraph() {
         link(rn, node, { type: "door" });
         link(node, rn, { type: "door" });
       }
+    }
+
+    // 6. Connect Corridor Nodes in Monotonic Sequential X Order along each Corridor Line
+    // This strictly eliminates "two steps back" glitches by ensuring any travel along
+    // a corridor proceeds strictly in continuous, sequential order without backtracking.
+
+    // North corridor sequential chain (y = yNorth)
+    const northNodes = nodes.filter((n) => n.floorId === floor.id && Math.abs(n.y - yNorth) < 1);
+    northNodes.sort((a, b) => a.x - b.x);
+    for (let k = 0; k < northNodes.length - 1; k++) {
+      const a = northNodes[k]!;
+      const b = northNodes[k + 1]!;
+      if (a.id === b.id) continue;
+      const dx = b.x - a.x;
+      const d = dx < 1 ? 1 : dx;
+      const segNum = Math.min(8, Math.max(1, Math.floor(a.x / 100)));
+      const cid = `${floor.id}-SN${segNum}`;
+      link(a, b, { corridorId: cid, type: "corridor", distance: d });
+      link(b, a, { corridorId: cid, type: "corridor", distance: d });
+    }
+
+    // South corridor sequential chain (y = ySouth)
+    const southNodes = nodes.filter((n) => n.floorId === floor.id && Math.abs(n.y - ySouth) < 1);
+    southNodes.sort((a, b) => a.x - b.x);
+    for (let k = 0; k < southNodes.length - 1; k++) {
+      const a = southNodes[k]!;
+      const b = southNodes[k + 1]!;
+      if (a.id === b.id) continue;
+      const dx = b.x - a.x;
+      const d = dx < 1 ? 1 : dx;
+      const segNum = Math.min(8, Math.max(1, Math.floor(a.x / 100)));
+      const cid = `${floor.id}-S${segNum}`;
+      link(a, b, { corridorId: cid, type: "corridor", distance: d });
+      link(b, a, { corridorId: cid, type: "corridor", distance: d });
     }
 
     if (floor.id === "G") {

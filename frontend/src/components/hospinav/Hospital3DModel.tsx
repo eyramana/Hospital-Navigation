@@ -602,43 +602,154 @@ function VerticalElevatorShaft({
   topY,
   walkerFloorY,
   isMovingVertical,
+  activeFloorY,
 }: {
   baseY: number;
   topY: number;
   walkerFloorY: number;
   isMovingVertical: boolean;
+  activeFloorY?: number;
 }) {
   const liftAX = modelX(290);
   const liftAZ = modelZ(300);
+  const liftBX = modelX(620);
+  const liftBZ = modelZ(300);
   const shaftHeight = topY - baseY + 3.2;
   const centerY = (baseY + topY) / 2 + 1.2;
 
-  return (
-    <group name="vertical-circulation">
-      {/* Transparent Glass Elevator Shaft A */}
-      <mesh position={[liftAX, centerY, liftAZ]}>
+  const currentCabinY = isMovingVertical ? walkerFloorY : (activeFloorY ?? walkerFloorY);
+
+  const renderLiftTower = (lx: number, lz: number, name: string) => (
+    <group key={name} position={[lx, 0, lz]}>
+      {/* 1. Transparent Glass Elevator Shaft Enclosure */}
+      <mesh position={[0, centerY, 0]}>
         <boxGeometry args={[2.2, shaftHeight, 2.2]} />
         <meshPhysicalMaterial
           color="#93C5FD"
           transparent
-          opacity={0.16}
+          opacity={0.12}
           depthWrite={false}
-          roughness={0.2}
+          roughness={0.15}
         />
-        <Edges color="#2563EB" linewidth={1.5} />
+        <Edges color="#3B82F6" linewidth={1.5} />
       </mesh>
 
-      {/* Moving Elevator Cabin */}
-      <mesh position={[liftAX, walkerFloorY + 0.9, liftAZ]}>
-        <boxGeometry args={[1.8, 1.8, 1.8]} />
-        <meshStandardMaterial
-          color="#2563EB"
-          emissive={isMovingVertical ? "#3B82F6" : "#1D4ED8"}
-          emissiveIntensity={isMovingVertical ? 0.9 : 0.3}
-          roughness={0.3}
-        />
-        <Edges color="#FFFFFF" linewidth={2} />
-      </mesh>
+      {/* 2. Steel Corner Structural Guide Rails */}
+      {[-1.08, 1.08].map((rx) =>
+        [-1.08, 1.08].map((rz) => (
+          <mesh key={`rail-${rx}-${rz}`} position={[rx, centerY, rz]}>
+            <boxGeometry args={[0.04, shaftHeight, 0.04]} />
+            <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.8} />
+          </mesh>
+        ))
+      )}
+
+      {/* 3. Moving Architectural Glass Elevator Cabin */}
+      <group position={[0, currentCabinY, 0]}>
+        {/* Cabin Floor Slab */}
+        <mesh position={[0, 0.025, 0]}>
+          <boxGeometry args={[1.86, 0.05, 1.86]} />
+          <meshStandardMaterial color="#1E293B" roughness={0.6} metalness={0.4} />
+          <Edges color="#38BDF8" linewidth={1.5} />
+        </mesh>
+
+        {/* Cabin Ceiling Panel */}
+        <mesh position={[0, 1.82, 0]}>
+          <boxGeometry args={[1.86, 0.05, 1.86]} />
+          <meshStandardMaterial color="#1E293B" roughness={0.6} metalness={0.4} />
+          <Edges color="#38BDF8" linewidth={1.5} />
+        </mesh>
+
+        {/* Ceiling Downlight Accent */}
+        <mesh position={[0, 1.79, 0]}>
+          <boxGeometry args={[0.6, 0.015, 0.6]} />
+          <meshStandardMaterial
+            color="#E0F2FE"
+            emissive={isMovingVertical ? "#38BDF8" : "#93C5FD"}
+            emissiveIntensity={isMovingVertical ? 1.0 : 0.4}
+          />
+        </mesh>
+
+        {/* 4 Cabin Corner Stanchions */}
+        {[-0.9, 0.9].map((cx) =>
+          [-0.9, 0.9].map((cz) => (
+            <mesh key={`post-${cx}-${cz}`} position={[cx, 0.92, cz]}>
+              <boxGeometry args={[0.05, 1.76, 0.05]} />
+              <meshStandardMaterial color="#94A3B8" roughness={0.3} metalness={0.7} />
+            </mesh>
+          ))
+        )}
+
+        {/* North (Back) Glass Wall */}
+        <mesh position={[0, 0.92, -0.9]}>
+          <boxGeometry args={[1.76, 1.76, 0.03]} />
+          <meshPhysicalMaterial
+            color="#BAE6FD"
+            transparent
+            opacity={0.32}
+            roughness={0.1}
+            transmission={0.6}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* West (Left) Glass Wall */}
+        <mesh position={[-0.9, 0.92, 0]}>
+          <boxGeometry args={[0.03, 1.76, 1.76]} />
+          <meshPhysicalMaterial
+            color="#BAE6FD"
+            transparent
+            opacity={0.32}
+            roughness={0.1}
+            transmission={0.6}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* East (Right) Glass Wall */}
+        <mesh position={[0.9, 0.92, 0]}>
+          <boxGeometry args={[0.03, 1.76, 1.76]} />
+          <meshPhysicalMaterial
+            color="#BAE6FD"
+            transparent
+            opacity={0.32}
+            roughness={0.1}
+            transmission={0.6}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* South (Front Door Jambs - Open Center Doorway for Corridor Entry) */}
+        <mesh position={[-0.68, 0.92, 0.9]}>
+          <boxGeometry args={[0.42, 1.76, 0.03]} />
+          <meshPhysicalMaterial
+            color="#BAE6FD"
+            transparent
+            opacity={0.32}
+            roughness={0.1}
+            transmission={0.6}
+            depthWrite={false}
+          />
+        </mesh>
+        <mesh position={[0.68, 0.92, 0.9]}>
+          <boxGeometry args={[0.42, 1.76, 0.03]} />
+          <meshPhysicalMaterial
+            color="#BAE6FD"
+            transparent
+            opacity={0.32}
+            roughness={0.1}
+            transmission={0.6}
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+
+  return (
+    <group name="vertical-circulation">
+      {renderLiftTower(liftAX, liftAZ, "lift-a")}
+      {renderLiftTower(liftBX, liftBZ, "lift-b")}
     </group>
   );
 }
@@ -1981,6 +2092,7 @@ export function Hospital3DModel({ className }: { className?: string }) {
           topY={currentFloorYRef.current[3] ?? 13.2}
           walkerFloorY={walkerY}
           isMovingVertical={isTransitioningVertical}
+          activeFloorY={currentFloorYRef.current[FLOORS.find((f) => f.id === activeFloorId)?.level ?? 0] ?? 0}
         />
 
         {/* Four Occupied Hospital Floors with Rigid Local Hierarchy */}
