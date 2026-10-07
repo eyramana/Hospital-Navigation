@@ -397,9 +397,17 @@ const noStairs = (p: RoutePreference) =>
 
 function edgeCost(e: GraphEdge, p: RoutePreference) {
   let cost = e.distance;
-  if (e.stairs && p === "prefer-lifts") cost *= 3;
-  if (e.type === "vertical" && !e.stairs && p === "fastest") cost *= 0.8;
-  if (e.type === "vertical" && e.stairs && p === "fastest") cost *= 1.2;
+  // In a healthcare / hospital environment, stairs require heavy physical exertion and are
+  // strongly discouraged for outpatient visitors (especially Orthopedics, surgery, and clinic patients).
+  // Elevators (lifts) are the standard preferred vertical transport across floors unless blocked.
+  if (e.stairs) {
+    if (p === "prefer-lifts") cost *= 5;
+    else if (p === "fastest") cost *= 3.5;
+    else cost *= 3;
+  }
+  if (e.type === "vertical" && !e.stairs) {
+    cost *= 0.6; // Elevators are fast, accessible, and effortless
+  }
   if (p === "elder" && e.type === "corridor") cost *= 1.05;
   return cost;
 }
@@ -419,7 +427,7 @@ function edgeUsable(e: GraphEdge, o: RouteOptions) {
 }
 
 function heuristic(a: GraphNode, b: GraphNode) {
-  return Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.level - b.level) * 90;
+  return Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.level - b.level) * 45;
 }
 
 /** A* shortest path across the multi-floor hospital graph. */
