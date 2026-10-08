@@ -52,11 +52,15 @@ export function QrScannerModal({
   const readerId = "html5-qr-modal-reader";
   const checkpoints = getAllCheckpoints();
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   // Stop camera stream safely
   const stopScanner = async () => {
-    if (html5QrcodeRef.current && html5QrcodeRef.current.isScanning) {
+    if (html5QrcodeRef.current) {
       try {
-        await html5QrcodeRef.current.stop();
+        if (html5QrcodeRef.current.isScanning) {
+          await html5QrcodeRef.current.stop();
+        }
       } catch (err) {
         // Safe cleanup
       }
@@ -69,7 +73,10 @@ export function QrScannerModal({
     setScanResult(null);
     setLastScannedText(null);
 
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 150));
+
+    const element = document.getElementById(readerId);
+    if (!element) return;
 
     try {
       await stopScanner();
@@ -82,47 +89,64 @@ export function QrScannerModal({
 
       setIsScanning(true);
 
-      await scanner.start(
-        { facingMode: "environment" },
-        {
-          fps: 10,
-          qrbox: { width: 220, height: 220 },
-        },
-        async (decodedText) => {
-          // Duplicate Scan Guard
-          if (decodedText === lastScannedText) return;
+      const qrConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+      const onScan = async (decodedText: string) => {
+        if (decodedText === lastScannedText) return;
+        setLastScannedText(decodedText);
+        await stopScanner();
+        setIsScanning(false);
+        const result = validateHospitalQR(decodedText);
+        setScanResult(result);
+        if (!result.valid) {
+          toast.error(result.errorMessage);
+        } else {
+          processScannedQR(decodedText, mode);
+        }
+      };
 
-          setLastScannedText(decodedText);
-
-          // Pause camera stream immediately after valid detection
-          await stopScanner();
-          setIsScanning(false);
-
-          // Validate QR payload
-          const result = validateHospitalQR(decodedText);
-          setScanResult(result);
-
-          if (!result.valid) {
-            toast.error(result.errorMessage);
-          } else {
-            // Apply location update
-            processScannedQR(decodedText, mode);
-          }
-        },
-        () => {
-          // Frame error fallback
-        },
-      );
+      try {
+        await scanner.start({ facingMode: "environment" }, qrConfig, onScan, () => {});
+      } catch (firstErr) {
+        // Fallback to user-facing / default camera (e.g. laptop webcams)
+        await scanner.start({ facingMode: "user" }, qrConfig, onScan, () => {});
+      }
     } catch (err: any) {
       setIsScanning(false);
       const msg = String(err?.message || err);
       if (msg.includes("NotAllowedError") || msg.includes("Permission denied")) {
         setPermissionError("Camera permission denied. Please allow camera access in browser settings.");
       } else if (msg.includes("NotFoundError") || msg.includes("Requested device not found")) {
-        setPermissionError("Camera hardware unavailable on this device. Use testing checkpoints below.");
+        setPermissionError("No camera hardware detected. Upload a QR image or select a checkpoint below.");
       } else {
-        setPermissionError("Unable to access camera device. Please verify camera permissions.");
+        setPermissionError("Camera stream unavailable. Upload a QR image or select a checkpoint below.");
       }
+    }
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      await stopScanner();
+      let scanner = html5QrcodeRef.current;
+      if (!scanner) {
+        scanner = new Html5Qrcode(readerId, {
+          formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+          verbose: false,
+        });
+        html5QrcodeRef.current = scanner;
+      }
+      const decodedText = await scanner.scanFile(file, true);
+      const result = validateHospitalQR(decodedText);
+      setScanResult(result);
+      if (!result.valid) {
+        toast.error(result.errorMessage);
+      } else {
+        processScannedQR(decodedText, mode);
+      }
+    } catch (err) {
+      toast.error("Could not read a valid hospital QR code from this image.");
     }
   };
 
@@ -219,11 +243,24 @@ export function QrScannerModal({
               <AlertTriangle className="size-10 text-amber-400 mb-2" />
               <h4 className="text-sm font-bold text-white mb-1">Camera Notice</h4>
               <p className="text-xs text-slate-300 mb-4 max-w-xs">{permissionError}</p>
-              <Button size="sm" variant="secondary" onClick={startScanner} className="text-xs gap-1.5">
-                <RefreshCw className="size-3.5" /> Retry Camera Access
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={startScanner} className="text-xs gap-1.5">
+                  <RefreshCw className="size-3.5" /> Retry Camera
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} className="text-xs gap-1.5 bg-white text-slate-800 hover:bg-slate-100">
+                  <QrCode className="size-3.5" /> Upload QR Image
+                </Button>
+              </div>
             </div>
           )}
+
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept="image/*"
+            className="hidden"
+          />
 
           {/* Scanned Checkpoint Result Display */}
           {scanResult && (

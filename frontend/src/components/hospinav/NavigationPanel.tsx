@@ -305,6 +305,9 @@ export function NavigationPanel({ className }: { className?: string }) {
           </div>
           <p className="text-[11px] text-blue-700">{t.voiceNavDesc}</p>
         </div>
+
+        {/* Real-time QR Scanner Modal */}
+        <QrScannerModal open={scannerOpen} onOpenChange={setScannerOpen} />
       </div>
     );
   }
